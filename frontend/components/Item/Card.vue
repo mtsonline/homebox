@@ -2,7 +2,7 @@
   <Card class="relative overflow-hidden">
     <div v-if="tableRow" class="absolute left-1 top-1 z-10">
       <Checkbox
-        class="size-5 bg-accent hover:bg-background-accent"
+        class="size-6 bg-accent hover:bg-background-accent"
         :model-value="tableRow.getIsSelected()"
         :aria-label="$t('components.item.view.selectable.select_card')"
         @update:model-value="tableRow.toggleSelected()"
@@ -27,7 +27,7 @@
         />
         <div v-if="item.parent" class="absolute inset-x-1 bottom-1">
           <Badge class="text-wrap bg-secondary text-secondary-foreground hover:bg-secondary/70 hover:underline">
-            <NuxtLink v-if="item.parent" :to="`/location/${item.parent.id}`">
+            <NuxtLink v-if="item.parent" class="inline-flex min-h-6 items-center" :to="`/location/${item.parent.id}`">
               {{ locationString }}
             </NuxtLink>
           </Badge>
@@ -39,16 +39,16 @@
         <TooltipProvider :delay-duration="0">
           <div class="flex items-center gap-2">
             <Tooltip v-if="item.insured">
-              <TooltipTrigger>
-                <MdiShieldCheck class="size-5 text-primary" />
+              <TooltipTrigger :aria-label="$t('global.insured')">
+                <MdiShieldCheck class="size-5 text-primary" aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent>
                 {{ $t("global.insured") }}
               </TooltipContent>
             </Tooltip>
             <Tooltip v-if="item.archived">
-              <TooltipTrigger>
-                <MdiArchive class="size-5 text-destructive" />
+              <TooltipTrigger :aria-label="$t('global.archived')">
+                <MdiArchive class="size-5 text-destructive" aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent>
                 {{ $t("global.archived") }}
@@ -56,7 +56,7 @@
             </Tooltip>
             <div class="grow" />
             <Tooltip>
-              <TooltipTrigger>
+              <TooltipTrigger :aria-label="`${$t('global.quantity')}: ${item.quantity}`">
                 <Badge>
                   {{ item.quantity }}
                 </Badge>
