@@ -43,6 +43,8 @@ const (
 	FieldModelNumber = "model_number"
 	// FieldManufacturer holds the string denoting the manufacturer field in the database.
 	FieldManufacturer = "manufacturer"
+	// FieldExternalCode holds the string denoting the external_code field in the database.
+	FieldExternalCode = "external_code"
 	// FieldLifetimeWarranty holds the string denoting the lifetime_warranty field in the database.
 	FieldLifetimeWarranty = "lifetime_warranty"
 	// FieldWarrantyExpires holds the string denoting the warranty_expires field in the database.
@@ -160,6 +162,7 @@ var Columns = []string{
 	FieldSerialNumber,
 	FieldModelNumber,
 	FieldManufacturer,
+	FieldExternalCode,
 	FieldLifetimeWarranty,
 	FieldWarrantyExpires,
 	FieldWarrantyDetails,
@@ -233,6 +236,8 @@ var (
 	ModelNumberValidator func(string) error
 	// ManufacturerValidator is a validator for the "manufacturer" field. It is called by the builders before save.
 	ManufacturerValidator func(string) error
+	// ExternalCodeValidator is a validator for the "external_code" field. It is called by the builders before save.
+	ExternalCodeValidator func(string) error
 	// DefaultLifetimeWarranty holds the default value on creation for the "lifetime_warranty" field.
 	DefaultLifetimeWarranty bool
 	// WarrantyDetailsValidator is a validator for the "warranty_details" field. It is called by the builders before save.
@@ -323,6 +328,11 @@ func ByModelNumber(opts ...sql.OrderTermOption) OrderOption {
 // ByManufacturer orders the results by the manufacturer field.
 func ByManufacturer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldManufacturer, opts...).ToFunc()
+}
+
+// ByExternalCode orders the results by the external_code field.
+func ByExternalCode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExternalCode, opts...).ToFunc()
 }
 
 // ByLifetimeWarranty orders the results by the lifetime_warranty field.
