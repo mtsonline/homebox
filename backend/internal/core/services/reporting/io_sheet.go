@@ -89,6 +89,16 @@ func (s *IOSheet) findColumnForTag(tag string) (int, bool) {
 	return 0, false
 }
 
+// ExternalCodeColumn is the header of the optional external code column.
+const ExternalCodeColumn = "HB.external_code"
+
+// HasExternalCodeColumn reports whether the sheet carries the external code
+// column. Imports without it must leave existing codes untouched.
+func (s *IOSheet) HasExternalCodeColumn() bool {
+	_, ok := s.GetColumn(ExternalCodeColumn)
+	return ok
+}
+
 func (s *IOSheet) GetColumn(str string) (col int, ok bool) {
 	if s.index == nil {
 		s.indexHeaders()
@@ -272,6 +282,7 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 			Manufacturer: item.Manufacturer,
 			ModelNumber:  item.ModelNumber,
 			SerialNumber: item.SerialNumber,
+			ExternalCode: item.ExternalCode,
 
 			LifetimeWarranty: item.LifetimeWarranty,
 			WarrantyExpires:  item.WarrantyExpires,
@@ -294,11 +305,18 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 
 	st := reflect.TypeOf(ExportCSVRow{})
 
+	// External codes are opt-in; only emit the column when some entity has
+	// one, so exports of collections that don't use them are unchanged.
+	hasExternalCodes := lo.SomeBy(s.Rows, func(r ExportCSVRow) bool { return r.ExternalCode != "" })
+
 	// Write headers (use the primary tag when alternatives are provided)
 	for i := 0; i < st.NumField(); i++ {
 		field := st.Field(i)
 		tag := field.Tag.Get("csv")
 		if tag == "" || tag == "-" {
+			continue
+		}
+		if tag == ExternalCodeColumn && !hasExternalCodes {
 			continue
 		}
 

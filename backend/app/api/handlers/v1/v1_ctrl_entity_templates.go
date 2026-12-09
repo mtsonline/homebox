@@ -113,6 +113,8 @@ type EntityTemplateCreateItemRequest struct {
 	EntityTypeID uuid.UUID   `json:"entityTypeId"`
 	TagIDs       []uuid.UUID `json:"tagIds"`
 	Quantity     *float64    `json:"quantity"`
+	// ExternalCode is an optional pre-existing third-party code for the new entity.
+	ExternalCode string `json:"externalCode" validate:"max=255" extensions:"x-nullable,x-omitempty"`
 }
 
 // HandleEntityTemplatesCreateItem godoc
@@ -161,6 +163,7 @@ func (ctrl *V1Controller) HandleEntityTemplatesCreateItem() errchain.HandlerFunc
 			TagIDs:           body.TagIDs,
 			Insured:          template.DefaultInsured,
 			Manufacturer:     template.DefaultManufacturer,
+			ExternalCode:     body.ExternalCode,
 			ModelNumber:      template.DefaultModelNumber,
 			LifetimeWarranty: template.DefaultLifetimeWarranty,
 			WarrantyDetails:  template.DefaultWarrantyDetails,
