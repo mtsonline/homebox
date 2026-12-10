@@ -437,6 +437,51 @@
     "errors": {
         "api_failure": "Backend-API-Aufruf fehlgeschlagen: "
     },
+    "external_code": {
+        "detail": {
+            "assign": "Externen Code per Scan zuweisen",
+            "none": "Keiner",
+            "replace": "Externen Code per Scan ersetzen"
+        },
+        "field": {
+            "camera_preview": "Kameravorschau",
+            "conflict": "Dieser Code ist bereits zugeordnet zu",
+            "help": "Optional. Ein vorhandener QR-Code, Barcode oder Inventaraufkleber an diesem Objekt. Eintippen, mit einem Handscanner einlesen oder mit der Kamera scannen.",
+            "scan": "Code mit der Kamera scannen",
+            "scanned": "Code gescannt: {code}",
+            "stop_scan": "Scannen beenden"
+        },
+        "label": "Externer Code",
+        "scanner": {
+            "assign": "Code zuweisen",
+            "assign_description": "Scannen Sie den vorhandenen Code an diesem Objekt oder geben Sie ihn unten ein.",
+            "assign_existing": "Bestehendem zuweisen…",
+            "assign_title": "Externen Code für {name} scannen",
+            "assign_to": "Artikel oder Lagerort",
+            "create_item": "Neuer Artikel",
+            "create_location": "Neuer Lagerort",
+            "found": "{name} gefunden",
+            "manual_label": "Code manuell eingeben",
+            "manual_submit": "Suchen",
+            "scan_again": "Erneut scannen",
+            "unknown": "Unbekannter Code:",
+            "unknown_announcement": "Unbekannter Code {code}. Wählen Sie, was damit geschehen soll."
+        },
+        "search": {
+            "exact_match_item": "Artikel mit externem Code",
+            "exact_match_location": "Lagerort mit externem Code"
+        },
+        "settings": {
+            "description": "Vorhandene QR-Codes, Barcodes oder Inventaraufkleber Artikeln und Lagerorten zuordnen und sie dann per Scan oder über die Suche finden. Standardmäßig aus; beim Ausschalten bleiben vorhandene Codes erhalten.",
+            "label": "Externe Codes"
+        },
+        "toast": {
+            "already_assigned": "Dieser Code ist hier bereits zugeordnet",
+            "assign_failed": "Der externe Code konnte nicht zugewiesen werden",
+            "assigned": "Externer Code zugewiesen",
+            "conflict": "Dieser externe Code ist bereits einem anderen Artikel oder Lagerort zugeordnet"
+        }
+    },
     "global": {
         "add": "Hinzufügen",
         "archived": "Archiviert",
