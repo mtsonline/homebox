@@ -81,6 +81,11 @@ func ExternalCodesEnabled(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldExternalCodesEnabled, v))
 }
 
+// InventoryEnabled applies equality check predicate on the "inventory_enabled" field. It's identical to InventoryEnabledEQ.
+func InventoryEnabled(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldInventoryEnabled, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldCreatedAt, v))
@@ -299,6 +304,16 @@ func ExternalCodesEnabledEQ(v bool) predicate.Group {
 // ExternalCodesEnabledNEQ applies the NEQ predicate on the "external_codes_enabled" field.
 func ExternalCodesEnabledNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldExternalCodesEnabled, v))
+}
+
+// InventoryEnabledEQ applies the EQ predicate on the "inventory_enabled" field.
+func InventoryEnabledEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldInventoryEnabled, v))
+}
+
+// InventoryEnabledNEQ applies the NEQ predicate on the "inventory_enabled" field.
+func InventoryEnabledNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldInventoryEnabled, v))
 }
 
 // HasUsers applies the HasEdge predicate on the "users" edge.
