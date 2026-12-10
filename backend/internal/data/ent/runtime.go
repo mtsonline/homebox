@@ -16,6 +16,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/export"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/groupinvitationtoken"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/labeltemplate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/maintenanceentry"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/notifier"
@@ -503,6 +504,10 @@ func init() {
 	groupDescExternalCodesEnabled := groupFields[2].Descriptor()
 	// group.DefaultExternalCodesEnabled holds the default value on creation for the external_codes_enabled field.
 	group.DefaultExternalCodesEnabled = groupDescExternalCodesEnabled.Default.(bool)
+	// groupDescInventoryEnabled is the schema descriptor for inventory_enabled field.
+	groupDescInventoryEnabled := groupFields[3].Descriptor()
+	// group.DefaultInventoryEnabled holds the default value on creation for the inventory_enabled field.
+	group.DefaultInventoryEnabled = groupDescInventoryEnabled.Default.(bool)
 	// groupDescID is the schema descriptor for id field.
 	groupDescID := groupMixinFields0[0].Descriptor()
 	// group.DefaultID holds the default value on creation for the id field.
@@ -534,6 +539,29 @@ func init() {
 	groupinvitationtokenDescID := groupinvitationtokenMixinFields0[0].Descriptor()
 	// groupinvitationtoken.DefaultID holds the default value on creation for the id field.
 	groupinvitationtoken.DefaultID = groupinvitationtokenDescID.Default.(func() uuid.UUID)
+	inventoryeventMixin := schema.InventoryEvent{}.Mixin()
+	inventoryeventMixinFields0 := inventoryeventMixin[0].Fields()
+	_ = inventoryeventMixinFields0
+	inventoryeventFields := schema.InventoryEvent{}.Fields()
+	_ = inventoryeventFields
+	// inventoryeventDescCreatedAt is the schema descriptor for created_at field.
+	inventoryeventDescCreatedAt := inventoryeventMixinFields0[1].Descriptor()
+	// inventoryevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	inventoryevent.DefaultCreatedAt = inventoryeventDescCreatedAt.Default.(func() time.Time)
+	// inventoryeventDescUpdatedAt is the schema descriptor for updated_at field.
+	inventoryeventDescUpdatedAt := inventoryeventMixinFields0[2].Descriptor()
+	// inventoryevent.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	inventoryevent.DefaultUpdatedAt = inventoryeventDescUpdatedAt.Default.(func() time.Time)
+	// inventoryevent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	inventoryevent.UpdateDefaultUpdatedAt = inventoryeventDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// inventoryeventDescNote is the schema descriptor for note field.
+	inventoryeventDescNote := inventoryeventFields[4].Descriptor()
+	// inventoryevent.NoteValidator is a validator for the "note" field. It is called by the builders before save.
+	inventoryevent.NoteValidator = inventoryeventDescNote.Validators[0].(func(string) error)
+	// inventoryeventDescID is the schema descriptor for id field.
+	inventoryeventDescID := inventoryeventMixinFields0[0].Descriptor()
+	// inventoryevent.DefaultID holds the default value on creation for the id field.
+	inventoryevent.DefaultID = inventoryeventDescID.Default.(func() uuid.UUID)
 	labeltemplateMixin := schema.LabelTemplate{}.Mixin()
 	labeltemplateMixinFields0 := labeltemplateMixin[0].Fields()
 	_ = labeltemplateMixinFields0

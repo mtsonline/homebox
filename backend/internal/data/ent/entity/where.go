@@ -181,6 +181,16 @@ func SoldNotes(v string) predicate.Entity {
 	return predicate.Entity(sql.FieldEQ(FieldSoldNotes, v))
 }
 
+// LastInventoriedAt applies equality check predicate on the "last_inventoried_at" field. It's identical to LastInventoriedAtEQ.
+func LastInventoriedAt(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedByID applies equality check predicate on the "last_inventoried_by_id" field. It's identical to LastInventoriedByIDEQ.
+func LastInventoriedByID(v uuid.UUID) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldLastInventoriedByID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Entity {
 	return predicate.Entity(sql.FieldEQ(FieldCreatedAt, v))
@@ -1501,6 +1511,116 @@ func SoldNotesContainsFold(v string) predicate.Entity {
 	return predicate.Entity(sql.FieldContainsFold(FieldSoldNotes, v))
 }
 
+// LastInventoriedAtEQ applies the EQ predicate on the "last_inventoried_at" field.
+func LastInventoriedAtEQ(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedAtNEQ applies the NEQ predicate on the "last_inventoried_at" field.
+func LastInventoriedAtNEQ(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldNEQ(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedAtIn applies the In predicate on the "last_inventoried_at" field.
+func LastInventoriedAtIn(vs ...time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldIn(FieldLastInventoriedAt, vs...))
+}
+
+// LastInventoriedAtNotIn applies the NotIn predicate on the "last_inventoried_at" field.
+func LastInventoriedAtNotIn(vs ...time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldNotIn(FieldLastInventoriedAt, vs...))
+}
+
+// LastInventoriedAtGT applies the GT predicate on the "last_inventoried_at" field.
+func LastInventoriedAtGT(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldGT(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedAtGTE applies the GTE predicate on the "last_inventoried_at" field.
+func LastInventoriedAtGTE(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldGTE(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedAtLT applies the LT predicate on the "last_inventoried_at" field.
+func LastInventoriedAtLT(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldLT(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedAtLTE applies the LTE predicate on the "last_inventoried_at" field.
+func LastInventoriedAtLTE(v time.Time) predicate.Entity {
+	return predicate.Entity(sql.FieldLTE(FieldLastInventoriedAt, v))
+}
+
+// LastInventoriedAtIsNil applies the IsNil predicate on the "last_inventoried_at" field.
+func LastInventoriedAtIsNil() predicate.Entity {
+	return predicate.Entity(sql.FieldIsNull(FieldLastInventoriedAt))
+}
+
+// LastInventoriedAtNotNil applies the NotNil predicate on the "last_inventoried_at" field.
+func LastInventoriedAtNotNil() predicate.Entity {
+	return predicate.Entity(sql.FieldNotNull(FieldLastInventoriedAt))
+}
+
+// LastInventoriedByIDEQ applies the EQ predicate on the "last_inventoried_by_id" field.
+func LastInventoriedByIDEQ(v uuid.UUID) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldLastInventoriedByID, v))
+}
+
+// LastInventoriedByIDNEQ applies the NEQ predicate on the "last_inventoried_by_id" field.
+func LastInventoriedByIDNEQ(v uuid.UUID) predicate.Entity {
+	return predicate.Entity(sql.FieldNEQ(FieldLastInventoriedByID, v))
+}
+
+// LastInventoriedByIDIn applies the In predicate on the "last_inventoried_by_id" field.
+func LastInventoriedByIDIn(vs ...uuid.UUID) predicate.Entity {
+	return predicate.Entity(sql.FieldIn(FieldLastInventoriedByID, vs...))
+}
+
+// LastInventoriedByIDNotIn applies the NotIn predicate on the "last_inventoried_by_id" field.
+func LastInventoriedByIDNotIn(vs ...uuid.UUID) predicate.Entity {
+	return predicate.Entity(sql.FieldNotIn(FieldLastInventoriedByID, vs...))
+}
+
+// LastInventoriedByIDIsNil applies the IsNil predicate on the "last_inventoried_by_id" field.
+func LastInventoriedByIDIsNil() predicate.Entity {
+	return predicate.Entity(sql.FieldIsNull(FieldLastInventoriedByID))
+}
+
+// LastInventoriedByIDNotNil applies the NotNil predicate on the "last_inventoried_by_id" field.
+func LastInventoriedByIDNotNil() predicate.Entity {
+	return predicate.Entity(sql.FieldNotNull(FieldLastInventoriedByID))
+}
+
+// InventoryStatusEQ applies the EQ predicate on the "inventory_status" field.
+func InventoryStatusEQ(v InventoryStatus) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldInventoryStatus, v))
+}
+
+// InventoryStatusNEQ applies the NEQ predicate on the "inventory_status" field.
+func InventoryStatusNEQ(v InventoryStatus) predicate.Entity {
+	return predicate.Entity(sql.FieldNEQ(FieldInventoryStatus, v))
+}
+
+// InventoryStatusIn applies the In predicate on the "inventory_status" field.
+func InventoryStatusIn(vs ...InventoryStatus) predicate.Entity {
+	return predicate.Entity(sql.FieldIn(FieldInventoryStatus, vs...))
+}
+
+// InventoryStatusNotIn applies the NotIn predicate on the "inventory_status" field.
+func InventoryStatusNotIn(vs ...InventoryStatus) predicate.Entity {
+	return predicate.Entity(sql.FieldNotIn(FieldInventoryStatus, vs...))
+}
+
+// InventoryStatusIsNil applies the IsNil predicate on the "inventory_status" field.
+func InventoryStatusIsNil() predicate.Entity {
+	return predicate.Entity(sql.FieldIsNull(FieldInventoryStatus))
+}
+
+// InventoryStatusNotNil applies the NotNil predicate on the "inventory_status" field.
+func InventoryStatusNotNil() predicate.Entity {
+	return predicate.Entity(sql.FieldNotNull(FieldInventoryStatus))
+}
+
 // HasGroup applies the HasEdge predicate on the "group" edge.
 func HasGroup() predicate.Entity {
 	return predicate.Entity(func(s *sql.Selector) {
@@ -1723,6 +1843,52 @@ func HasAttachments() predicate.Entity {
 func HasAttachmentsWith(preds ...predicate.Attachment) predicate.Entity {
 	return predicate.Entity(func(s *sql.Selector) {
 		step := newAttachmentsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasInventoryEvents applies the HasEdge predicate on the "inventory_events" edge.
+func HasInventoryEvents() predicate.Entity {
+	return predicate.Entity(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, InventoryEventsTable, InventoryEventsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasInventoryEventsWith applies the HasEdge predicate on the "inventory_events" edge with a given conditions (other predicates).
+func HasInventoryEventsWith(preds ...predicate.InventoryEvent) predicate.Entity {
+	return predicate.Entity(func(s *sql.Selector) {
+		step := newInventoryEventsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasLastInventoriedBy applies the HasEdge predicate on the "last_inventoried_by" edge.
+func HasLastInventoriedBy() predicate.Entity {
+	return predicate.Entity(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, LastInventoriedByTable, LastInventoriedByColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasLastInventoriedByWith applies the HasEdge predicate on the "last_inventoried_by" edge with a given conditions (other predicates).
+func HasLastInventoriedByWith(preds ...predicate.User) predicate.Entity {
+	return predicate.Entity(func(s *sql.Selector) {
+		step := newLastInventoriedByStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

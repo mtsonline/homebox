@@ -13,6 +13,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entity"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytype"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/user"
 )
 
 // Entity is the model entity for the Entity schema.
@@ -70,6 +71,12 @@ type Entity struct {
 	SoldPrice float64 `json:"sold_price,omitempty"`
 	// SoldNotes holds the value of the "sold_notes" field.
 	SoldNotes string `json:"sold_notes,omitempty"`
+	// LastInventoriedAt holds the value of the "last_inventoried_at" field.
+	LastInventoriedAt *time.Time `json:"last_inventoried_at,omitempty"`
+	// LastInventoriedByID holds the value of the "last_inventoried_by_id" field.
+	LastInventoriedByID *uuid.UUID `json:"last_inventoried_by_id,omitempty"`
+	// InventoryStatus holds the value of the "inventory_status" field.
+	InventoryStatus *entity.InventoryStatus `json:"inventory_status,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the EntityQuery when eager-loading is set.
 	Edges                    EntityEdges `json:"edges"`
@@ -102,9 +109,13 @@ type EntityEdges struct {
 	MaintenanceEntries []*MaintenanceEntry `json:"maintenance_entries,omitempty"`
 	// Attachments holds the value of the attachments edge.
 	Attachments []*Attachment `json:"attachments,omitempty"`
+	// InventoryEvents holds the value of the inventory_events edge.
+	InventoryEvents []*InventoryEvent `json:"inventory_events,omitempty"`
+	// LastInventoriedBy holds the value of the last_inventoried_by edge.
+	LastInventoriedBy *User `json:"last_inventoried_by,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [10]bool
+	loadedTypes [12]bool
 }
 
 // GroupOrErr returns the Group value or an error if the edge
@@ -205,20 +216,42 @@ func (e EntityEdges) AttachmentsOrErr() ([]*Attachment, error) {
 	return nil, &NotLoadedError{edge: "attachments"}
 }
 
+// InventoryEventsOrErr returns the InventoryEvents value or an error if the edge
+// was not loaded in eager-loading.
+func (e EntityEdges) InventoryEventsOrErr() ([]*InventoryEvent, error) {
+	if e.loadedTypes[10] {
+		return e.InventoryEvents, nil
+	}
+	return nil, &NotLoadedError{edge: "inventory_events"}
+}
+
+// LastInventoriedByOrErr returns the LastInventoriedBy value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e EntityEdges) LastInventoriedByOrErr() (*User, error) {
+	if e.LastInventoriedBy != nil {
+		return e.LastInventoriedBy, nil
+	} else if e.loadedTypes[11] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "last_inventoried_by"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Entity) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case entity.FieldLastInventoriedByID:
+			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case entity.FieldInsured, entity.FieldArchived, entity.FieldSyncChildEntityLocations, entity.FieldLifetimeWarranty:
 			values[i] = new(sql.NullBool)
 		case entity.FieldQuantity, entity.FieldPurchasePrice, entity.FieldSoldPrice:
 			values[i] = new(sql.NullFloat64)
 		case entity.FieldAssetID:
 			values[i] = new(sql.NullInt64)
-		case entity.FieldName, entity.FieldDescription, entity.FieldImportRef, entity.FieldNotes, entity.FieldSerialNumber, entity.FieldModelNumber, entity.FieldManufacturer, entity.FieldExternalCode, entity.FieldWarrantyDetails, entity.FieldPurchaseFrom, entity.FieldSoldTo, entity.FieldSoldNotes:
+		case entity.FieldName, entity.FieldDescription, entity.FieldImportRef, entity.FieldNotes, entity.FieldSerialNumber, entity.FieldModelNumber, entity.FieldManufacturer, entity.FieldExternalCode, entity.FieldWarrantyDetails, entity.FieldPurchaseFrom, entity.FieldSoldTo, entity.FieldSoldNotes, entity.FieldInventoryStatus:
 			values[i] = new(sql.NullString)
-		case entity.FieldCreatedAt, entity.FieldUpdatedAt, entity.FieldWarrantyExpires, entity.FieldPurchaseDate, entity.FieldSoldDate:
+		case entity.FieldCreatedAt, entity.FieldUpdatedAt, entity.FieldWarrantyExpires, entity.FieldPurchaseDate, entity.FieldSoldDate, entity.FieldLastInventoriedAt:
 			values[i] = new(sql.NullTime)
 		case entity.FieldID:
 			values[i] = new(uuid.UUID)
@@ -402,6 +435,27 @@ func (_m *Entity) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SoldNotes = value.String
 			}
+		case entity.FieldLastInventoriedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field last_inventoried_at", values[i])
+			} else if value.Valid {
+				_m.LastInventoriedAt = new(time.Time)
+				*_m.LastInventoriedAt = value.Time
+			}
+		case entity.FieldLastInventoriedByID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field last_inventoried_by_id", values[i])
+			} else if value.Valid {
+				_m.LastInventoriedByID = new(uuid.UUID)
+				*_m.LastInventoriedByID = *value.S.(*uuid.UUID)
+			}
+		case entity.FieldInventoryStatus:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field inventory_status", values[i])
+			} else if value.Valid {
+				_m.InventoryStatus = new(entity.InventoryStatus)
+				*_m.InventoryStatus = entity.InventoryStatus(value.String)
+			}
 		case entity.ForeignKeys[0]:
 			if value, ok := values[i].(*sql.NullScanner); !ok {
 				return fmt.Errorf("unexpected type %T for field entity_children", values[i])
@@ -491,6 +545,16 @@ func (_m *Entity) QueryMaintenanceEntries() *MaintenanceEntryQuery {
 // QueryAttachments queries the "attachments" edge of the Entity entity.
 func (_m *Entity) QueryAttachments() *AttachmentQuery {
 	return NewEntityClient(_m.config).QueryAttachments(_m)
+}
+
+// QueryInventoryEvents queries the "inventory_events" edge of the Entity entity.
+func (_m *Entity) QueryInventoryEvents() *InventoryEventQuery {
+	return NewEntityClient(_m.config).QueryInventoryEvents(_m)
+}
+
+// QueryLastInventoriedBy queries the "last_inventoried_by" edge of the Entity entity.
+func (_m *Entity) QueryLastInventoriedBy() *UserQuery {
+	return NewEntityClient(_m.config).QueryLastInventoriedBy(_m)
 }
 
 // Update returns a builder for updating this Entity.
@@ -592,6 +656,21 @@ func (_m *Entity) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("sold_notes=")
 	builder.WriteString(_m.SoldNotes)
+	builder.WriteString(", ")
+	if v := _m.LastInventoriedAt; v != nil {
+		builder.WriteString("last_inventoried_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.LastInventoriedByID; v != nil {
+		builder.WriteString("last_inventoried_by_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.InventoryStatus; v != nil {
+		builder.WriteString("inventory_status=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

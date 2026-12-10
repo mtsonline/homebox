@@ -1,0 +1,267 @@
+package repo
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/types"
+	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
+)
+
+type inventoryFixture struct {
+	gid    uuid.UUID
+	itemTy uuid.UUID
+}
+
+func newInventoryFixture(t *testing.T) inventoryFixture {
+	t.Helper()
+	ctx := context.Background()
+	g, err := tRepos.Groups.GroupCreate(ctx, "inventory-"+uuid.NewString(), uuid.Nil)
+	require.NoError(t, err)
+	et, err := tRepos.EntityTypes.GetDefault(ctx, g.ID, false)
+	require.NoError(t, err)
+	return inventoryFixture{gid: g.ID, itemTy: et.ID}
+}
+
+func (f inventoryFixture) item(t *testing.T, name string) EntityOut {
+	t.Helper()
+	e, err := tRepos.Entities.Create(context.Background(), f.gid, EntityCreate{Name: name, EntityTypeID: f.itemTy})
+	require.NoError(t, err)
+	return e
+}
+
+func requireFieldError(t *testing.T, err error, field string) {
+	t.Helper()
+	require.Error(t, err)
+	require.True(t, validate.IsFieldError(err), "expected field error, got %v", err)
+	assert.Contains(t, err.Error(), field)
+}
+
+func TestInventory_NeverInventoriedByDefault(t *testing.T) {
+	f := newInventoryFixture(t)
+	e := f.item(t, "Drill")
+	assert.Nil(t, e.LastInventoriedAt)
+	assert.Nil(t, e.InventoryStatus)
+	assert.Nil(t, e.LastInventoriedBy)
+
+	g, err := tRepos.Groups.GroupByID(context.Background(), f.gid)
+	require.NoError(t, err)
+	assert.False(t, g.InventoryEnabled, "the feature is opt-in")
+}
+
+func TestInventory_RecordFoundAndMissing(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Drill")
+
+	before := time.Now().Add(-time.Second)
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	require.NotNil(t, out.LastInventoriedAt)
+	assert.True(t, out.LastInventoriedAt.After(before))
+	assert.Equal(t, "found", *out.InventoryStatus)
+	require.NotNil(t, out.LastInventoriedBy)
+	assert.Equal(t, tUser.ID, out.LastInventoriedBy.ID)
+	assert.Equal(t, tUser.Name, out.LastInventoriedBy.Name)
+	assert.False(t, out.Archived)
+
+	out, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusMissing, Note: "  not on shelf  "})
+	require.NoError(t, err)
+	assert.Equal(t, "missing", *out.InventoryStatus)
+	assert.False(t, out.Archived, "missing does not archive")
+
+	hist, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	require.Len(t, hist, 2)
+	assert.Equal(t, "missing", hist[0].Status, "newest first")
+	assert.Equal(t, "not on shelf", hist[0].Note)
+	assert.Equal(t, "found", hist[1].Status)
+	require.NotNil(t, hist[0].User)
+	assert.Equal(t, tUser.Name, hist[0].User.Name)
+}
+
+func TestInventory_RetireArchives(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Old kettle")
+
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{
+		Status: InventoryStatusRetired, Reason: "broken", Note: "cracked",
+		SoldTo: "ignored", SoldPrice: 5,
+	})
+	require.NoError(t, err)
+	assert.True(t, out.Archived)
+	assert.Equal(t, "retired", *out.InventoryStatus)
+	assert.True(t, out.SoldDate.Time().IsZero(), "only the reason sold fills sale fields")
+	assert.Empty(t, out.SoldTo)
+
+	hist, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	require.Len(t, hist, 1)
+	require.NotNil(t, hist[0].Reason)
+	assert.Equal(t, "broken", *hist[0].Reason)
+}
+
+func TestInventory_RetireSoldFillsSaleFields(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+
+	e := f.item(t, "Bike")
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{
+		Status: InventoryStatusRetired, Reason: InventoryReasonSold, Note: "via classifieds",
+		SoldTo: " Anna ", SoldPrice: 120.5, SoldDate: types.DateFromString("2026-11-02"),
+	})
+	require.NoError(t, err)
+	assert.True(t, out.Archived)
+	assert.Equal(t, "2026-11-02", out.SoldDate.Time().Format(time.DateOnly))
+	assert.Equal(t, "Anna", out.SoldTo)
+	assert.InDelta(t, 120.5, out.SoldPrice, 0.001)
+	assert.Equal(t, "via classifieds", out.SoldNotes)
+
+	// Without a date the sale is dated today.
+	e2 := f.item(t, "Lamp")
+	out, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e2.ID, InventoryCheck{
+		Status: InventoryStatusRetired, Reason: InventoryReasonSold,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, time.Now().UTC().Format(time.DateOnly), out.SoldDate.Time().Format(time.DateOnly))
+}
+
+func TestInventory_Validation(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Saw")
+
+	_, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusRetired})
+	requireFieldError(t, err, "reason")
+
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound, Reason: "sold"})
+	requireFieldError(t, err, "reason")
+
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusMissing, Note: strings.Repeat("ä", 501)})
+	requireFieldError(t, err, "note")
+
+	// Nothing was written by the rejected calls.
+	hist, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Empty(t, hist)
+}
+
+func TestInventory_OtherGroupIsNotFound(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	other := newInventoryFixture(t)
+	e := f.item(t, "Private")
+
+	_, err := tRepos.Entities.RecordInventory(ctx, other.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.Error(t, err)
+	assert.True(t, ent.IsNotFound(err))
+
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Nil(t, got.LastInventoriedAt)
+
+	// History of a foreign entity is empty, not leaked.
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	hist, err := tRepos.Entities.GetInventoryHistory(ctx, other.gid, e.ID)
+	require.NoError(t, err)
+	assert.Empty(t, hist)
+}
+
+func TestInventory_DueAndStatusFilters(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	never := f.item(t, "A never")
+	found := f.item(t, "B found")
+	missing := f.item(t, "C missing")
+
+	_, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, found.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, missing.ID, InventoryCheck{Status: InventoryStatusMissing})
+	require.NoError(t, err)
+
+	names := func(q EntityQuery) []string {
+		t.Helper()
+		q.Page, q.PageSize = -1, -1
+		res, err := tRepos.Entities.QueryByGroup(ctx, f.gid, q)
+		require.NoError(t, err)
+		out := make([]string, 0, len(res.Items))
+		for _, it := range res.Items {
+			out = append(out, it.Name)
+		}
+		return out
+	}
+
+	// Checked just now: only the never-inventoried one is due for "before an hour ago".
+	assert.Equal(t, []string{never.Name}, names(EntityQuery{InventoryDueBefore: time.Now().Add(-time.Hour)}))
+	// Everything is due for "before tomorrow".
+	assert.Len(t, names(EntityQuery{InventoryDueBefore: time.Now().Add(24 * time.Hour)}), 3)
+
+	assert.Equal(t, []string{missing.Name}, names(EntityQuery{InventoryStatus: []string{"missing"}}))
+	assert.ElementsMatch(t, []string{found.Name, missing.Name}, names(EntityQuery{InventoryStatus: []string{"found", "missing", "bogus"}}))
+	assert.Len(t, names(EntityQuery{InventoryStatus: []string{"bogus"}}), 3, "unknown values are ignored")
+
+	// Ascending puts never-inventoried first; descending puts it last.
+	asc := names(EntityQuery{OrderBy: "lastInventoriedAt", OrderDirection: "asc"})
+	assert.Equal(t, []string{never.Name, found.Name, missing.Name}, asc)
+	desc := names(EntityQuery{OrderBy: "lastInventoriedAt", OrderDirection: "desc"})
+	assert.Equal(t, []string{missing.Name, found.Name, never.Name}, desc)
+
+	// The summary carries the latest result.
+	res, err := tRepos.Entities.QueryByGroup(ctx, f.gid, EntityQuery{Page: -1, PageSize: -1, InventoryStatus: []string{"missing"}})
+	require.NoError(t, err)
+	require.Len(t, res.Items, 1)
+	require.NotNil(t, res.Items[0].InventoryStatus)
+	assert.Equal(t, "missing", *res.Items[0].InventoryStatus)
+	assert.NotNil(t, res.Items[0].LastInventoriedAt)
+}
+
+func TestInventory_DeletedUserKeepsHistory(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Ladder")
+
+	usr := userFactory()
+	usr.DefaultGroupID = f.gid
+	u, err := tRepos.Users.Create(ctx, usr)
+	require.NoError(t, err)
+
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, u.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	require.NoError(t, tRepos.Users.Delete(ctx, u.ID))
+
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.NotNil(t, got.LastInventoriedAt, "the date survives")
+	assert.Nil(t, got.LastInventoriedBy)
+
+	hist, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	require.Len(t, hist, 1)
+	assert.Nil(t, hist[0].User)
+}
+
+func TestGroup_InventoryEnabled(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	g, err := tRepos.Groups.GroupByID(ctx, f.gid)
+	require.NoError(t, err)
+
+	on := true
+	g, err = tRepos.Groups.GroupUpdate(ctx, g.ID, GroupUpdate{Name: g.Name, Currency: "eur", InventoryEnabled: &on})
+	require.NoError(t, err)
+	assert.True(t, g.InventoryEnabled)
+
+	// Omitted keeps the setting (and leaves external codes alone).
+	g, err = tRepos.Groups.GroupUpdate(ctx, g.ID, GroupUpdate{Name: g.Name, Currency: "eur"})
+	require.NoError(t, err)
+	assert.True(t, g.InventoryEnabled)
+	assert.False(t, g.ExternalCodesEnabled)
+}
