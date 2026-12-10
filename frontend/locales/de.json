@@ -610,6 +610,145 @@
             "user_registered": "Benutzer registriert"
         }
     },
+    "inventory": {
+        "action": {
+            "found": "Vorhanden",
+            "missing": "Fehlt",
+            "retire": "Ausscheiden …",
+            "skip": "Überspringen"
+        },
+        "announce": {
+            "already": "{name} ist bereits geprüft.",
+            "current": "Aktueller Artikel: {name}.",
+            "here": "Du bist bei {location}.",
+            "moved": "{name} nach {location} verschoben.",
+            "not_in_list": "Nicht Teil dieser Liste, trotzdem erfasst.",
+            "recorded": "{name}: {status}.",
+            "recorded_next": "{name}: {status}. Nächster: {next}.",
+            "scanned": "{name}: vorhanden."
+        },
+        "card": {
+            "col_by": "Von",
+            "col_date": "Datum",
+            "col_note": "Kommentar",
+            "col_result": "Ergebnis",
+            "deleted_user": "Gelöschter Benutzer",
+            "hide_history": "Verlauf ausblenden",
+            "history": "Inventurverlauf",
+            "last_checked": "Zuletzt geprüft {date}",
+            "last_checked_by": "Zuletzt geprüft {date} von {name}",
+            "mark_found": "Jetzt als vorhanden erfassen",
+            "marked_found": "Als vorhanden erfasst.",
+            "never": "Noch nie geprüft",
+            "no_history": "Noch keine Prüfungen.",
+            "show_history": "Verlauf anzeigen",
+            "title": "Inventur"
+        },
+        "current": {
+            "none": "Alle Artikel dieser Liste sind geprüft.",
+            "stored_in": "Liegt in",
+            "title": "Aktueller Artikel"
+        },
+        "disabled": "Die Inventur ist für diese Sammlung ausgeschaltet.",
+        "disabled_link": "In den Sammlungseinstellungen einschalten.",
+        "due": {
+            "1": "Im letzten Monat nicht geprüft",
+            "12": "In den letzten 12 Monaten nicht geprüft",
+            "3": "In den letzten 3 Monaten nicht geprüft",
+            "6": "In den letzten 6 Monaten nicht geprüft",
+            "all": "Alle Artikel",
+            "custom": "Nicht geprüft seit einem Datum …",
+            "missing": "Als fehlend markiert",
+            "never": "Noch nie geprüft"
+        },
+        "finish": {
+            "button": "Inventur abschließen",
+            "confirm_missing": "Den verbleibenden Artikel als fehlend markieren? | Die {count} verbleibenden Artikel als fehlend markieren?",
+            "done": "Inventur abgeschlossen.",
+            "hint": "Noch nicht geprüfte Artikel ({count}) werden als fehlend markiert."
+        },
+        "last_checked": "Zuletzt geprüft",
+        "list": {
+            "done": "Jetzt geprüft ({count})",
+            "done_empty": "Noch nichts geprüft.",
+            "open": "Zu prüfen ({count})",
+            "open_empty": "Nichts mehr zu prüfen."
+        },
+        "move": {
+            "confirm": "Hierher verschieben",
+            "dismiss": "Belassen",
+            "no_location": "keinem Ort",
+            "question": "„{name}“ ist bei {from} gespeichert. Nach {to} verschieben?",
+            "title": "Artikel verschieben"
+        },
+        "never": "Nie",
+        "new_run": "Neue Inventur",
+        "progress": {
+            "scope": "in {location}",
+            "text": "{done} von {total} geprüft",
+            "title": "Fortschritt"
+        },
+        "reason": {
+            "broken": "Defekt",
+            "disposed": "Entsorgt",
+            "donated": "Verschenkt",
+            "lost": "Verloren",
+            "other": "Sonstiges",
+            "sold": "Verkauft"
+        },
+        "retire": {
+            "description": "Der Artikel wird archiviert und bleibt mit seinem Verlauf erhalten. Wähle, warum er weg ist.",
+            "note": "Kommentar (optional)",
+            "reason": "Grund",
+            "submit": "Ausscheiden",
+            "title": "„{name}“ ausscheiden"
+        },
+        "scan": {
+            "camera_start": "Kamera starten",
+            "camera_stop": "Kamera stoppen",
+            "code_hint": "Mit der Kamera oder einem Handscanner scannen oder eine Asset-ID (000-001) eingeben. Ein gescannter Artikel wird als vorhanden erfasst.",
+            "code_label": "Etikett oder Code",
+            "code_submit": "Prüfen",
+            "here": "Du bist hier: {location}",
+            "here_unknown": "Scanne das Etikett eines Orts, um festzulegen, wo du bist.",
+            "not_found": "Kein Artikel und kein Ort hat diesen Code.",
+            "title": "Scannen"
+        },
+        "settings": {
+            "description": "Artikel mit dem tatsächlichen Bestand abgleichen: scannen oder abhaken, fehlende markieren und nicht mehr vorhandene ausscheiden. Speichert, wann und von wem jeder Artikel zuletzt geprüft wurde.",
+            "label": "Inventur"
+        },
+        "start": {
+            "custom_date_required": "Bitte wähle ein Datum.",
+            "description": "Wähle aus, welche Artikel geprüft werden sollen. Jeder Artikel wird sofort gespeichert – du kannst jederzeit aufhören und später mit derselben Auswahl weitermachen.",
+            "due": "Zu prüfende Artikel",
+            "location": "Ort",
+            "location_hint": "Inklusive aller Orte darin. Leer lassen für die ganze Sammlung.",
+            "since": "Nicht geprüft seit",
+            "submit": "Starten",
+            "title": "Inventur starten"
+        },
+        "start_here": "Inventur hier starten",
+        "status": {
+            "found": "Vorhanden",
+            "missing": "Fehlt",
+            "moved": "Verschoben",
+            "retired": "Ausgeschieden"
+        },
+        "summary": {
+            "found": "Vorhanden: {count}",
+            "missing": "Fehlend: {count}",
+            "missing_list": "Fehlende Artikel",
+            "moved": "Verschoben: {count}",
+            "retired": "Ausgeschieden: {count}",
+            "title": "Inventur abgeschlossen"
+        },
+        "toast": {
+            "load_failed": "Die zu prüfenden Artikel konnten nicht geladen werden.",
+            "move_failed": "Der Artikel konnte nicht verschoben werden.",
+            "record_failed": "Die Prüfung von „{name}“ konnte nicht gespeichert werden."
+        }
+    },
     "items": {
         "add": "Hinzufügen",
         "advanced": "Erweitert",
@@ -842,6 +981,7 @@
         "create_location": "Lagerort",
         "create_tag": "Tag",
         "home": "Home",
+        "inventory": "Inventur",
         "locations": "Lagerorte",
         "maintenance": "Wartung",
         "profile": "Profil",

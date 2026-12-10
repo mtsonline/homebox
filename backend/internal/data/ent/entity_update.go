@@ -17,9 +17,11 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entityfield"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytype"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/maintenanceentry"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/predicate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/tag"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/user"
 )
 
 // EntityUpdate is the builder for updating Entity entities.
@@ -475,6 +477,66 @@ func (_u *EntityUpdate) ClearSoldNotes() *EntityUpdate {
 	return _u
 }
 
+// SetLastInventoriedAt sets the "last_inventoried_at" field.
+func (_u *EntityUpdate) SetLastInventoriedAt(v time.Time) *EntityUpdate {
+	_u.mutation.SetLastInventoriedAt(v)
+	return _u
+}
+
+// SetNillableLastInventoriedAt sets the "last_inventoried_at" field if the given value is not nil.
+func (_u *EntityUpdate) SetNillableLastInventoriedAt(v *time.Time) *EntityUpdate {
+	if v != nil {
+		_u.SetLastInventoriedAt(*v)
+	}
+	return _u
+}
+
+// ClearLastInventoriedAt clears the value of the "last_inventoried_at" field.
+func (_u *EntityUpdate) ClearLastInventoriedAt() *EntityUpdate {
+	_u.mutation.ClearLastInventoriedAt()
+	return _u
+}
+
+// SetLastInventoriedByID sets the "last_inventoried_by_id" field.
+func (_u *EntityUpdate) SetLastInventoriedByID(v uuid.UUID) *EntityUpdate {
+	_u.mutation.SetLastInventoriedByID(v)
+	return _u
+}
+
+// SetNillableLastInventoriedByID sets the "last_inventoried_by_id" field if the given value is not nil.
+func (_u *EntityUpdate) SetNillableLastInventoriedByID(v *uuid.UUID) *EntityUpdate {
+	if v != nil {
+		_u.SetLastInventoriedByID(*v)
+	}
+	return _u
+}
+
+// ClearLastInventoriedByID clears the value of the "last_inventoried_by_id" field.
+func (_u *EntityUpdate) ClearLastInventoriedByID() *EntityUpdate {
+	_u.mutation.ClearLastInventoriedByID()
+	return _u
+}
+
+// SetInventoryStatus sets the "inventory_status" field.
+func (_u *EntityUpdate) SetInventoryStatus(v entity.InventoryStatus) *EntityUpdate {
+	_u.mutation.SetInventoryStatus(v)
+	return _u
+}
+
+// SetNillableInventoryStatus sets the "inventory_status" field if the given value is not nil.
+func (_u *EntityUpdate) SetNillableInventoryStatus(v *entity.InventoryStatus) *EntityUpdate {
+	if v != nil {
+		_u.SetInventoryStatus(*v)
+	}
+	return _u
+}
+
+// ClearInventoryStatus clears the value of the "inventory_status" field.
+func (_u *EntityUpdate) ClearInventoryStatus() *EntityUpdate {
+	_u.mutation.ClearInventoryStatus()
+	return _u
+}
+
 // SetGroupID sets the "group" edge to the Group entity by ID.
 func (_u *EntityUpdate) SetGroupID(id uuid.UUID) *EntityUpdate {
 	_u.mutation.SetGroupID(id)
@@ -623,6 +685,26 @@ func (_u *EntityUpdate) AddAttachments(v ...*Attachment) *EntityUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAttachmentIDs(ids...)
+}
+
+// AddInventoryEventIDs adds the "inventory_events" edge to the InventoryEvent entity by IDs.
+func (_u *EntityUpdate) AddInventoryEventIDs(ids ...uuid.UUID) *EntityUpdate {
+	_u.mutation.AddInventoryEventIDs(ids...)
+	return _u
+}
+
+// AddInventoryEvents adds the "inventory_events" edges to the InventoryEvent entity.
+func (_u *EntityUpdate) AddInventoryEvents(v ...*InventoryEvent) *EntityUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddInventoryEventIDs(ids...)
+}
+
+// SetLastInventoriedBy sets the "last_inventoried_by" edge to the User entity.
+func (_u *EntityUpdate) SetLastInventoriedBy(v *User) *EntityUpdate {
+	return _u.SetLastInventoriedByID(v.ID)
 }
 
 // Mutation returns the EntityMutation object of the builder.
@@ -780,6 +862,33 @@ func (_u *EntityUpdate) RemoveAttachments(v ...*Attachment) *EntityUpdate {
 	return _u.RemoveAttachmentIDs(ids...)
 }
 
+// ClearInventoryEvents clears all "inventory_events" edges to the InventoryEvent entity.
+func (_u *EntityUpdate) ClearInventoryEvents() *EntityUpdate {
+	_u.mutation.ClearInventoryEvents()
+	return _u
+}
+
+// RemoveInventoryEventIDs removes the "inventory_events" edge to InventoryEvent entities by IDs.
+func (_u *EntityUpdate) RemoveInventoryEventIDs(ids ...uuid.UUID) *EntityUpdate {
+	_u.mutation.RemoveInventoryEventIDs(ids...)
+	return _u
+}
+
+// RemoveInventoryEvents removes "inventory_events" edges to InventoryEvent entities.
+func (_u *EntityUpdate) RemoveInventoryEvents(v ...*InventoryEvent) *EntityUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveInventoryEventIDs(ids...)
+}
+
+// ClearLastInventoriedBy clears the "last_inventoried_by" edge to the User entity.
+func (_u *EntityUpdate) ClearLastInventoriedBy() *EntityUpdate {
+	_u.mutation.ClearLastInventoriedBy()
+	return _u
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *EntityUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -866,6 +975,11 @@ func (_u *EntityUpdate) check() error {
 	if v, ok := _u.mutation.SoldNotes(); ok {
 		if err := entity.SoldNotesValidator(v); err != nil {
 			return &ValidationError{Name: "sold_notes", err: fmt.Errorf(`ent: validator failed for field "Entity.sold_notes": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.InventoryStatus(); ok {
+		if err := entity.InventoryStatusValidator(v); err != nil {
+			return &ValidationError{Name: "inventory_status", err: fmt.Errorf(`ent: validator failed for field "Entity.inventory_status": %w`, err)}
 		}
 	}
 	if _u.mutation.GroupCleared() && len(_u.mutation.GroupIDs()) > 0 {
@@ -1014,6 +1128,18 @@ func (_u *EntityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.SoldNotesCleared() {
 		_spec.ClearField(entity.FieldSoldNotes, field.TypeString)
+	}
+	if value, ok := _u.mutation.LastInventoriedAt(); ok {
+		_spec.SetField(entity.FieldLastInventoriedAt, field.TypeTime, value)
+	}
+	if _u.mutation.LastInventoriedAtCleared() {
+		_spec.ClearField(entity.FieldLastInventoriedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.InventoryStatus(); ok {
+		_spec.SetField(entity.FieldInventoryStatus, field.TypeEnum, value)
+	}
+	if _u.mutation.InventoryStatusCleared() {
+		_spec.ClearField(entity.FieldInventoryStatus, field.TypeEnum)
 	}
 	if _u.mutation.GroupCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1394,6 +1520,80 @@ func (_u *EntityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.InventoryEventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedInventoryEventsIDs(); len(nodes) > 0 && !_u.mutation.InventoryEventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.InventoryEventsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.LastInventoriedByCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   entity.LastInventoriedByTable,
+			Columns: []string{entity.LastInventoriedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.LastInventoriedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   entity.LastInventoriedByTable,
+			Columns: []string{entity.LastInventoriedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {
@@ -1861,6 +2061,66 @@ func (_u *EntityUpdateOne) ClearSoldNotes() *EntityUpdateOne {
 	return _u
 }
 
+// SetLastInventoriedAt sets the "last_inventoried_at" field.
+func (_u *EntityUpdateOne) SetLastInventoriedAt(v time.Time) *EntityUpdateOne {
+	_u.mutation.SetLastInventoriedAt(v)
+	return _u
+}
+
+// SetNillableLastInventoriedAt sets the "last_inventoried_at" field if the given value is not nil.
+func (_u *EntityUpdateOne) SetNillableLastInventoriedAt(v *time.Time) *EntityUpdateOne {
+	if v != nil {
+		_u.SetLastInventoriedAt(*v)
+	}
+	return _u
+}
+
+// ClearLastInventoriedAt clears the value of the "last_inventoried_at" field.
+func (_u *EntityUpdateOne) ClearLastInventoriedAt() *EntityUpdateOne {
+	_u.mutation.ClearLastInventoriedAt()
+	return _u
+}
+
+// SetLastInventoriedByID sets the "last_inventoried_by_id" field.
+func (_u *EntityUpdateOne) SetLastInventoriedByID(v uuid.UUID) *EntityUpdateOne {
+	_u.mutation.SetLastInventoriedByID(v)
+	return _u
+}
+
+// SetNillableLastInventoriedByID sets the "last_inventoried_by_id" field if the given value is not nil.
+func (_u *EntityUpdateOne) SetNillableLastInventoriedByID(v *uuid.UUID) *EntityUpdateOne {
+	if v != nil {
+		_u.SetLastInventoriedByID(*v)
+	}
+	return _u
+}
+
+// ClearLastInventoriedByID clears the value of the "last_inventoried_by_id" field.
+func (_u *EntityUpdateOne) ClearLastInventoriedByID() *EntityUpdateOne {
+	_u.mutation.ClearLastInventoriedByID()
+	return _u
+}
+
+// SetInventoryStatus sets the "inventory_status" field.
+func (_u *EntityUpdateOne) SetInventoryStatus(v entity.InventoryStatus) *EntityUpdateOne {
+	_u.mutation.SetInventoryStatus(v)
+	return _u
+}
+
+// SetNillableInventoryStatus sets the "inventory_status" field if the given value is not nil.
+func (_u *EntityUpdateOne) SetNillableInventoryStatus(v *entity.InventoryStatus) *EntityUpdateOne {
+	if v != nil {
+		_u.SetInventoryStatus(*v)
+	}
+	return _u
+}
+
+// ClearInventoryStatus clears the value of the "inventory_status" field.
+func (_u *EntityUpdateOne) ClearInventoryStatus() *EntityUpdateOne {
+	_u.mutation.ClearInventoryStatus()
+	return _u
+}
+
 // SetGroupID sets the "group" edge to the Group entity by ID.
 func (_u *EntityUpdateOne) SetGroupID(id uuid.UUID) *EntityUpdateOne {
 	_u.mutation.SetGroupID(id)
@@ -2009,6 +2269,26 @@ func (_u *EntityUpdateOne) AddAttachments(v ...*Attachment) *EntityUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAttachmentIDs(ids...)
+}
+
+// AddInventoryEventIDs adds the "inventory_events" edge to the InventoryEvent entity by IDs.
+func (_u *EntityUpdateOne) AddInventoryEventIDs(ids ...uuid.UUID) *EntityUpdateOne {
+	_u.mutation.AddInventoryEventIDs(ids...)
+	return _u
+}
+
+// AddInventoryEvents adds the "inventory_events" edges to the InventoryEvent entity.
+func (_u *EntityUpdateOne) AddInventoryEvents(v ...*InventoryEvent) *EntityUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddInventoryEventIDs(ids...)
+}
+
+// SetLastInventoriedBy sets the "last_inventoried_by" edge to the User entity.
+func (_u *EntityUpdateOne) SetLastInventoriedBy(v *User) *EntityUpdateOne {
+	return _u.SetLastInventoriedByID(v.ID)
 }
 
 // Mutation returns the EntityMutation object of the builder.
@@ -2166,6 +2446,33 @@ func (_u *EntityUpdateOne) RemoveAttachments(v ...*Attachment) *EntityUpdateOne 
 	return _u.RemoveAttachmentIDs(ids...)
 }
 
+// ClearInventoryEvents clears all "inventory_events" edges to the InventoryEvent entity.
+func (_u *EntityUpdateOne) ClearInventoryEvents() *EntityUpdateOne {
+	_u.mutation.ClearInventoryEvents()
+	return _u
+}
+
+// RemoveInventoryEventIDs removes the "inventory_events" edge to InventoryEvent entities by IDs.
+func (_u *EntityUpdateOne) RemoveInventoryEventIDs(ids ...uuid.UUID) *EntityUpdateOne {
+	_u.mutation.RemoveInventoryEventIDs(ids...)
+	return _u
+}
+
+// RemoveInventoryEvents removes "inventory_events" edges to InventoryEvent entities.
+func (_u *EntityUpdateOne) RemoveInventoryEvents(v ...*InventoryEvent) *EntityUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveInventoryEventIDs(ids...)
+}
+
+// ClearLastInventoriedBy clears the "last_inventoried_by" edge to the User entity.
+func (_u *EntityUpdateOne) ClearLastInventoriedBy() *EntityUpdateOne {
+	_u.mutation.ClearLastInventoriedBy()
+	return _u
+}
+
 // Where appends a list predicates to the EntityUpdate builder.
 func (_u *EntityUpdateOne) Where(ps ...predicate.Entity) *EntityUpdateOne {
 	_u.mutation.Where(ps...)
@@ -2265,6 +2572,11 @@ func (_u *EntityUpdateOne) check() error {
 	if v, ok := _u.mutation.SoldNotes(); ok {
 		if err := entity.SoldNotesValidator(v); err != nil {
 			return &ValidationError{Name: "sold_notes", err: fmt.Errorf(`ent: validator failed for field "Entity.sold_notes": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.InventoryStatus(); ok {
+		if err := entity.InventoryStatusValidator(v); err != nil {
+			return &ValidationError{Name: "inventory_status", err: fmt.Errorf(`ent: validator failed for field "Entity.inventory_status": %w`, err)}
 		}
 	}
 	if _u.mutation.GroupCleared() && len(_u.mutation.GroupIDs()) > 0 {
@@ -2430,6 +2742,18 @@ func (_u *EntityUpdateOne) sqlSave(ctx context.Context) (_node *Entity, err erro
 	}
 	if _u.mutation.SoldNotesCleared() {
 		_spec.ClearField(entity.FieldSoldNotes, field.TypeString)
+	}
+	if value, ok := _u.mutation.LastInventoriedAt(); ok {
+		_spec.SetField(entity.FieldLastInventoriedAt, field.TypeTime, value)
+	}
+	if _u.mutation.LastInventoriedAtCleared() {
+		_spec.ClearField(entity.FieldLastInventoriedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.InventoryStatus(); ok {
+		_spec.SetField(entity.FieldInventoryStatus, field.TypeEnum, value)
+	}
+	if _u.mutation.InventoryStatusCleared() {
+		_spec.ClearField(entity.FieldInventoryStatus, field.TypeEnum)
 	}
 	if _u.mutation.GroupCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2810,6 +3134,80 @@ func (_u *EntityUpdateOne) sqlSave(ctx context.Context) (_node *Entity, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(attachment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.InventoryEventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedInventoryEventsIDs(); len(nodes) > 0 && !_u.mutation.InventoryEventsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.InventoryEventsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.LastInventoriedByCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   entity.LastInventoriedByTable,
+			Columns: []string{entity.LastInventoriedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.LastInventoriedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   entity.LastInventoriedByTable,
+			Columns: []string{entity.LastInventoriedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

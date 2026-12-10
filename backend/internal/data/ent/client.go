@@ -27,6 +27,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/export"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/groupinvitationtoken"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/labeltemplate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/maintenanceentry"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/notifier"
@@ -64,6 +65,8 @@ type Client struct {
 	Group *GroupClient
 	// GroupInvitationToken is the client for interacting with the GroupInvitationToken builders.
 	GroupInvitationToken *GroupInvitationTokenClient
+	// InventoryEvent is the client for interacting with the InventoryEvent builders.
+	InventoryEvent *InventoryEventClient
 	// LabelTemplate is the client for interacting with the LabelTemplate builders.
 	LabelTemplate *LabelTemplateClient
 	// MaintenanceEntry is the client for interacting with the MaintenanceEntry builders.
@@ -102,6 +105,7 @@ func (c *Client) init() {
 	c.Export = NewExportClient(c.config)
 	c.Group = NewGroupClient(c.config)
 	c.GroupInvitationToken = NewGroupInvitationTokenClient(c.config)
+	c.InventoryEvent = NewInventoryEventClient(c.config)
 	c.LabelTemplate = NewLabelTemplateClient(c.config)
 	c.MaintenanceEntry = NewMaintenanceEntryClient(c.config)
 	c.Notifier = NewNotifierClient(c.config)
@@ -213,6 +217,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Export:               NewExportClient(cfg),
 		Group:                NewGroupClient(cfg),
 		GroupInvitationToken: NewGroupInvitationTokenClient(cfg),
+		InventoryEvent:       NewInventoryEventClient(cfg),
 		LabelTemplate:        NewLabelTemplateClient(cfg),
 		MaintenanceEntry:     NewMaintenanceEntryClient(cfg),
 		Notifier:             NewNotifierClient(cfg),
@@ -251,6 +256,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Export:               NewExportClient(cfg),
 		Group:                NewGroupClient(cfg),
 		GroupInvitationToken: NewGroupInvitationTokenClient(cfg),
+		InventoryEvent:       NewInventoryEventClient(cfg),
 		LabelTemplate:        NewLabelTemplateClient(cfg),
 		MaintenanceEntry:     NewMaintenanceEntryClient(cfg),
 		Notifier:             NewNotifierClient(cfg),
@@ -290,8 +296,8 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.Attachment, c.AuthRoles, c.AuthTokens, c.Entity, c.EntityField,
 		c.EntityTemplate, c.EntityType, c.Export, c.Group, c.GroupInvitationToken,
-		c.LabelTemplate, c.MaintenanceEntry, c.Notifier, c.PasswordResetTokens, c.Tag,
-		c.TemplateField, c.User, c.UserGroup,
+		c.InventoryEvent, c.LabelTemplate, c.MaintenanceEntry, c.Notifier,
+		c.PasswordResetTokens, c.Tag, c.TemplateField, c.User, c.UserGroup,
 	} {
 		n.Use(hooks...)
 	}
@@ -303,8 +309,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.Attachment, c.AuthRoles, c.AuthTokens, c.Entity, c.EntityField,
 		c.EntityTemplate, c.EntityType, c.Export, c.Group, c.GroupInvitationToken,
-		c.LabelTemplate, c.MaintenanceEntry, c.Notifier, c.PasswordResetTokens, c.Tag,
-		c.TemplateField, c.User, c.UserGroup,
+		c.InventoryEvent, c.LabelTemplate, c.MaintenanceEntry, c.Notifier,
+		c.PasswordResetTokens, c.Tag, c.TemplateField, c.User, c.UserGroup,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -335,6 +341,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Group.mutate(ctx, m)
 	case *GroupInvitationTokenMutation:
 		return c.GroupInvitationToken.mutate(ctx, m)
+	case *InventoryEventMutation:
+		return c.InventoryEvent.mutate(ctx, m)
 	case *LabelTemplateMutation:
 		return c.LabelTemplate.mutate(ctx, m)
 	case *MaintenanceEntryMutation:
@@ -1245,6 +1253,38 @@ func (c *EntityClient) QueryAttachments(_m *Entity) *AttachmentQuery {
 			sqlgraph.From(entity.Table, entity.FieldID, id),
 			sqlgraph.To(attachment.Table, attachment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, entity.AttachmentsTable, entity.AttachmentsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryInventoryEvents queries the inventory_events edge of a Entity.
+func (c *EntityClient) QueryInventoryEvents(_m *Entity) *InventoryEventQuery {
+	query := (&InventoryEventClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, id),
+			sqlgraph.To(inventoryevent.Table, inventoryevent.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, entity.InventoryEventsTable, entity.InventoryEventsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryLastInventoriedBy queries the last_inventoried_by edge of a Entity.
+func (c *EntityClient) QueryLastInventoriedBy(_m *Entity) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, entity.LastInventoriedByTable, entity.LastInventoriedByColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -2376,6 +2416,171 @@ func (c *GroupInvitationTokenClient) mutate(ctx context.Context, m *GroupInvitat
 		return (&GroupInvitationTokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown GroupInvitationToken mutation op: %q", m.Op())
+	}
+}
+
+// InventoryEventClient is a client for the InventoryEvent schema.
+type InventoryEventClient struct {
+	config
+}
+
+// NewInventoryEventClient returns a client for the InventoryEvent from the given config.
+func NewInventoryEventClient(c config) *InventoryEventClient {
+	return &InventoryEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `inventoryevent.Hooks(f(g(h())))`.
+func (c *InventoryEventClient) Use(hooks ...Hook) {
+	c.hooks.InventoryEvent = append(c.hooks.InventoryEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `inventoryevent.Intercept(f(g(h())))`.
+func (c *InventoryEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.InventoryEvent = append(c.inters.InventoryEvent, interceptors...)
+}
+
+// Create returns a builder for creating a InventoryEvent entity.
+func (c *InventoryEventClient) Create() *InventoryEventCreate {
+	mutation := newInventoryEventMutation(c.config, OpCreate)
+	return &InventoryEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of InventoryEvent entities.
+func (c *InventoryEventClient) CreateBulk(builders ...*InventoryEventCreate) *InventoryEventCreateBulk {
+	return &InventoryEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *InventoryEventClient) MapCreateBulk(slice any, setFunc func(*InventoryEventCreate, int)) *InventoryEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &InventoryEventCreateBulk{err: fmt.Errorf("calling to InventoryEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*InventoryEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &InventoryEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for InventoryEvent.
+func (c *InventoryEventClient) Update() *InventoryEventUpdate {
+	mutation := newInventoryEventMutation(c.config, OpUpdate)
+	return &InventoryEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *InventoryEventClient) UpdateOne(_m *InventoryEvent) *InventoryEventUpdateOne {
+	mutation := newInventoryEventMutation(c.config, OpUpdateOne, withInventoryEvent(_m))
+	return &InventoryEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *InventoryEventClient) UpdateOneID(id uuid.UUID) *InventoryEventUpdateOne {
+	mutation := newInventoryEventMutation(c.config, OpUpdateOne, withInventoryEventID(id))
+	return &InventoryEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for InventoryEvent.
+func (c *InventoryEventClient) Delete() *InventoryEventDelete {
+	mutation := newInventoryEventMutation(c.config, OpDelete)
+	return &InventoryEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *InventoryEventClient) DeleteOne(_m *InventoryEvent) *InventoryEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *InventoryEventClient) DeleteOneID(id uuid.UUID) *InventoryEventDeleteOne {
+	builder := c.Delete().Where(inventoryevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &InventoryEventDeleteOne{builder}
+}
+
+// Query returns a query builder for InventoryEvent.
+func (c *InventoryEventClient) Query() *InventoryEventQuery {
+	return &InventoryEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeInventoryEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a InventoryEvent entity by its id.
+func (c *InventoryEventClient) Get(ctx context.Context, id uuid.UUID) (*InventoryEvent, error) {
+	return c.Query().Where(inventoryevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *InventoryEventClient) GetX(ctx context.Context, id uuid.UUID) *InventoryEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEntity queries the entity edge of a InventoryEvent.
+func (c *InventoryEventClient) QueryEntity(_m *InventoryEvent) *EntityQuery {
+	query := (&EntityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(inventoryevent.Table, inventoryevent.FieldID, id),
+			sqlgraph.To(entity.Table, entity.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, inventoryevent.EntityTable, inventoryevent.EntityColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a InventoryEvent.
+func (c *InventoryEventClient) QueryUser(_m *InventoryEvent) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(inventoryevent.Table, inventoryevent.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, inventoryevent.UserTable, inventoryevent.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *InventoryEventClient) Hooks() []Hook {
+	return c.hooks.InventoryEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *InventoryEventClient) Interceptors() []Interceptor {
+	return c.inters.InventoryEvent
+}
+
+func (c *InventoryEventClient) mutate(ctx context.Context, m *InventoryEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&InventoryEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&InventoryEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&InventoryEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&InventoryEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown InventoryEvent mutation op: %q", m.Op())
 	}
 }
 
@@ -3718,13 +3923,13 @@ func (c *UserGroupClient) mutate(ctx context.Context, m *UserGroupMutation) (Val
 type (
 	hooks struct {
 		APIKey, Attachment, AuthRoles, AuthTokens, Entity, EntityField, EntityTemplate,
-		EntityType, Export, Group, GroupInvitationToken, LabelTemplate,
+		EntityType, Export, Group, GroupInvitationToken, InventoryEvent, LabelTemplate,
 		MaintenanceEntry, Notifier, PasswordResetTokens, Tag, TemplateField, User,
 		UserGroup []ent.Hook
 	}
 	inters struct {
 		APIKey, Attachment, AuthRoles, AuthTokens, Entity, EntityField, EntityTemplate,
-		EntityType, Export, Group, GroupInvitationToken, LabelTemplate,
+		EntityType, Export, Group, GroupInvitationToken, InventoryEvent, LabelTemplate,
 		MaintenanceEntry, Notifier, PasswordResetTokens, Tag, TemplateField, User,
 		UserGroup []ent.Interceptor
 	}

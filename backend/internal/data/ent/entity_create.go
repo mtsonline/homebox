@@ -16,8 +16,10 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entityfield"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytype"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/maintenanceentry"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/tag"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/user"
 )
 
 // EntityCreate is the builder for creating a Entity entity.
@@ -369,6 +371,48 @@ func (_c *EntityCreate) SetNillableSoldNotes(v *string) *EntityCreate {
 	return _c
 }
 
+// SetLastInventoriedAt sets the "last_inventoried_at" field.
+func (_c *EntityCreate) SetLastInventoriedAt(v time.Time) *EntityCreate {
+	_c.mutation.SetLastInventoriedAt(v)
+	return _c
+}
+
+// SetNillableLastInventoriedAt sets the "last_inventoried_at" field if the given value is not nil.
+func (_c *EntityCreate) SetNillableLastInventoriedAt(v *time.Time) *EntityCreate {
+	if v != nil {
+		_c.SetLastInventoriedAt(*v)
+	}
+	return _c
+}
+
+// SetLastInventoriedByID sets the "last_inventoried_by_id" field.
+func (_c *EntityCreate) SetLastInventoriedByID(v uuid.UUID) *EntityCreate {
+	_c.mutation.SetLastInventoriedByID(v)
+	return _c
+}
+
+// SetNillableLastInventoriedByID sets the "last_inventoried_by_id" field if the given value is not nil.
+func (_c *EntityCreate) SetNillableLastInventoriedByID(v *uuid.UUID) *EntityCreate {
+	if v != nil {
+		_c.SetLastInventoriedByID(*v)
+	}
+	return _c
+}
+
+// SetInventoryStatus sets the "inventory_status" field.
+func (_c *EntityCreate) SetInventoryStatus(v entity.InventoryStatus) *EntityCreate {
+	_c.mutation.SetInventoryStatus(v)
+	return _c
+}
+
+// SetNillableInventoryStatus sets the "inventory_status" field if the given value is not nil.
+func (_c *EntityCreate) SetNillableInventoryStatus(v *entity.InventoryStatus) *EntityCreate {
+	if v != nil {
+		_c.SetInventoryStatus(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *EntityCreate) SetID(v uuid.UUID) *EntityCreate {
 	_c.mutation.SetID(v)
@@ -531,6 +575,26 @@ func (_c *EntityCreate) AddAttachments(v ...*Attachment) *EntityCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddAttachmentIDs(ids...)
+}
+
+// AddInventoryEventIDs adds the "inventory_events" edge to the InventoryEvent entity by IDs.
+func (_c *EntityCreate) AddInventoryEventIDs(ids ...uuid.UUID) *EntityCreate {
+	_c.mutation.AddInventoryEventIDs(ids...)
+	return _c
+}
+
+// AddInventoryEvents adds the "inventory_events" edges to the InventoryEvent entity.
+func (_c *EntityCreate) AddInventoryEvents(v ...*InventoryEvent) *EntityCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddInventoryEventIDs(ids...)
+}
+
+// SetLastInventoriedBy sets the "last_inventoried_by" edge to the User entity.
+func (_c *EntityCreate) SetLastInventoriedBy(v *User) *EntityCreate {
+	return _c.SetLastInventoriedByID(v.ID)
 }
 
 // Mutation returns the EntityMutation object of the builder.
@@ -699,6 +763,11 @@ func (_c *EntityCreate) check() error {
 			return &ValidationError{Name: "sold_notes", err: fmt.Errorf(`ent: validator failed for field "Entity.sold_notes": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.InventoryStatus(); ok {
+		if err := entity.InventoryStatusValidator(v); err != nil {
+			return &ValidationError{Name: "inventory_status", err: fmt.Errorf(`ent: validator failed for field "Entity.inventory_status": %w`, err)}
+		}
+	}
 	if len(_c.mutation.GroupIDs()) == 0 {
 		return &ValidationError{Name: "group", err: errors.New(`ent: missing required edge "Entity.group"`)}
 	}
@@ -839,6 +908,14 @@ func (_c *EntityCreate) createSpec() (*Entity, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SoldNotes(); ok {
 		_spec.SetField(entity.FieldSoldNotes, field.TypeString, value)
 		_node.SoldNotes = value
+	}
+	if value, ok := _c.mutation.LastInventoriedAt(); ok {
+		_spec.SetField(entity.FieldLastInventoriedAt, field.TypeTime, value)
+		_node.LastInventoriedAt = &value
+	}
+	if value, ok := _c.mutation.InventoryStatus(); ok {
+		_spec.SetField(entity.FieldInventoryStatus, field.TypeEnum, value)
+		_node.InventoryStatus = &value
 	}
 	if nodes := _c.mutation.GroupIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1002,6 +1079,39 @@ func (_c *EntityCreate) createSpec() (*Entity, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.InventoryEventsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   entity.InventoryEventsTable,
+			Columns: []string{entity.InventoryEventsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(inventoryevent.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.LastInventoriedByIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   entity.LastInventoriedByTable,
+			Columns: []string{entity.LastInventoriedByColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.LastInventoriedByID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

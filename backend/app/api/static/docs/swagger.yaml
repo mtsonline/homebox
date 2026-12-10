@@ -217,6 +217,18 @@ definitions:
       insured:
         description: Insured holds the value of the "insured" field.
         type: boolean
+      inventory_status:
+        allOf:
+        - $ref: '#/definitions/entity.InventoryStatus'
+        description: InventoryStatus holds the value of the "inventory_status" field.
+      last_inventoried_at:
+        description: LastInventoriedAt holds the value of the "last_inventoried_at"
+          field.
+        type: string
+      last_inventoried_by_id:
+        description: LastInventoriedByID holds the value of the "last_inventoried_by_id"
+          field.
+        type: string
       lifetime_warranty:
         description: LifetimeWarranty holds the value of the "lifetime_warranty" field.
         type: boolean
@@ -298,6 +310,16 @@ definitions:
         allOf:
         - $ref: '#/definitions/ent.Group'
         description: Group holds the value of the group edge.
+      inventory_events:
+        description: InventoryEvents holds the value of the inventory_events edge.
+        items:
+          $ref: '#/definitions/ent.InventoryEvent'
+        type: array
+      last_inventoried_by:
+        allOf:
+        - $ref: '#/definitions/ent.User'
+        description: LastInventoriedBy holds the value of the last_inventoried_by
+          edge.
       location:
         allOf:
         - $ref: '#/definitions/ent.Entity'
@@ -571,6 +593,9 @@ definitions:
       id:
         description: ID of the ent.
         type: string
+      inventory_enabled:
+        description: InventoryEnabled holds the value of the "inventory_enabled" field.
+        type: boolean
       name:
         description: Name holds the value of the "name" field.
         type: string
@@ -666,6 +691,52 @@ definitions:
         allOf:
         - $ref: '#/definitions/ent.Group'
         description: Group holds the value of the group edge.
+    type: object
+  ent.InventoryEvent:
+    properties:
+      created_at:
+        description: CreatedAt holds the value of the "created_at" field.
+        type: string
+      edges:
+        allOf:
+        - $ref: '#/definitions/ent.InventoryEventEdges'
+        description: |-
+          Edges holds the relations/edges for other nodes in the graph.
+          The values are being populated by the InventoryEventQuery when eager-loading is set.
+      entity_id:
+        description: EntityID holds the value of the "entity_id" field.
+        type: string
+      id:
+        description: ID of the ent.
+        type: string
+      note:
+        description: Note holds the value of the "note" field.
+        type: string
+      reason:
+        allOf:
+        - $ref: '#/definitions/inventoryevent.Reason'
+        description: Reason holds the value of the "reason" field.
+      status:
+        allOf:
+        - $ref: '#/definitions/inventoryevent.Status'
+        description: Status holds the value of the "status" field.
+      updated_at:
+        description: UpdatedAt holds the value of the "updated_at" field.
+        type: string
+      user_id:
+        description: UserID holds the value of the "user_id" field.
+        type: string
+    type: object
+  ent.InventoryEventEdges:
+    properties:
+      entity:
+        allOf:
+        - $ref: '#/definitions/ent.Entity'
+        description: Entity holds the value of the entity edge.
+      user:
+        allOf:
+        - $ref: '#/definitions/ent.User'
+        description: User holds the value of the user edge.
     type: object
   ent.LabelTemplate:
     properties:
@@ -1074,6 +1145,16 @@ definitions:
         - $ref: '#/definitions/ent.User'
         description: User holds the value of the user edge.
     type: object
+  entity.InventoryStatus:
+    enum:
+    - found
+    - missing
+    - retired
+    type: string
+    x-enum-varnames:
+    - InventoryStatusFound
+    - InventoryStatusMissing
+    - InventoryStatusRetired
   entityfield.Type:
     enum:
     - text
@@ -1110,6 +1191,32 @@ definitions:
     - StatusRunning
     - StatusCompleted
     - StatusFailed
+  inventoryevent.Reason:
+    enum:
+    - sold
+    - disposed
+    - lost
+    - broken
+    - donated
+    - other
+    type: string
+    x-enum-varnames:
+    - ReasonSold
+    - ReasonDisposed
+    - ReasonLost
+    - ReasonBroken
+    - ReasonDonated
+    - ReasonOther
+  inventoryevent.Status:
+    enum:
+    - found
+    - missing
+    - retired
+    type: string
+    x-enum-varnames:
+    - StatusFound
+    - StatusMissing
+    - StatusRetired
   labelmaker.BarcodeFormat:
     enum:
     - qr
@@ -1438,9 +1545,26 @@ definitions:
         x-omitempty: true
       insured:
         type: boolean
+      inventoryStatus:
+        type: string
+        x-nullable: true
+        x-omitempty: true
       itemCount:
         description: Container-specific (populated when querying locations)
         type: number
+      lastInventoriedAt:
+        description: Latest inventory check; both nil when never inventoried.
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      lastInventoriedBy:
+        allOf:
+        - $ref: '#/definitions/repo.InventoryUser'
+        description: |-
+          LastInventoriedBy is who did the latest inventory check; nil when
+          never inventoried or that user was deleted.
+        x-nullable: true
+        x-omitempty: true
       lifetimeWarranty:
         description: Warranty
         type: boolean
@@ -1592,9 +1716,18 @@ definitions:
         x-omitempty: true
       insured:
         type: boolean
+      inventoryStatus:
+        type: string
+        x-nullable: true
+        x-omitempty: true
       itemCount:
         description: Container-specific (populated when querying locations)
         type: number
+      lastInventoriedAt:
+        description: Latest inventory check; both nil when never inventoried.
+        type: string
+        x-nullable: true
+        x-omitempty: true
       name:
         type: string
       parent:
@@ -1995,6 +2128,10 @@ definitions:
         type: boolean
       id:
         type: string
+      inventoryEnabled:
+        description: InventoryEnabled shows the inventory (stocktake) UI for this
+          group.
+        type: boolean
       name:
         type: string
       updatedAt:
@@ -2037,6 +2174,85 @@ definitions:
         type: boolean
         x-nullable: true
         x-omitempty: true
+      inventoryEnabled:
+        description: InventoryEnabled is optional; omitted/null keeps the current
+          setting.
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
+      name:
+        type: string
+    type: object
+  repo.InventoryCheck:
+    properties:
+      note:
+        maxLength: 1000
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      reason:
+        description: Reason is required for status retired and must be empty otherwise.
+        enum:
+        - sold
+        - disposed
+        - lost
+        - broken
+        - donated
+        - other
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      soldDate:
+        description: |-
+          Sale details, used only for status retired with reason sold.
+          SoldDate defaults to today (server time) when omitted.
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      soldPrice:
+        minimum: 0
+        type: number
+        x-nullable: true
+        x-omitempty: true
+      soldTo:
+        maxLength: 255
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      status:
+        description: Status is found, missing or retired.
+        enum:
+        - found
+        - missing
+        - retired
+        type: string
+    required:
+    - status
+    type: object
+  repo.InventoryEventOut:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: string
+      note:
+        type: string
+      reason:
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      status:
+        type: string
+      user:
+        allOf:
+        - $ref: '#/definitions/repo.InventoryUser'
+        x-nullable: true
+        x-omitempty: true
+    type: object
+  repo.InventoryUser:
+    properties:
+      id:
+        type: string
       name:
         type: string
     type: object
@@ -3154,8 +3370,21 @@ paths:
           type: string
         name: entityTypeIds
         type: array
+      - description: only entities never inventoried or last inventoried before this
+          date (YYYY-MM-DD) or time (RFC 3339)
+        in: query
+        name: inventoryDueBefore
+        type: string
+      - collectionFormat: multi
+        description: 'only entities whose latest inventory result is one of these:
+          found, missing, retired'
+        in: query
+        items:
+          type: string
+        name: inventoryStatus
+        type: array
       - description: 'field to order by; valid values: name, createdAt, updatedAt,
-          assetId'
+          assetId, lastInventoriedAt'
         in: query
         name: orderBy
         type: string
@@ -3460,6 +3689,56 @@ paths:
       summary: Duplicate Entity
       tags:
       - Entities
+  /v1/entities/{id}/inventory:
+    get:
+      parameters:
+      - description: Entity ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/repo.InventoryEventOut'
+            type: array
+      security:
+      - Bearer: []
+      summary: Get inventory history
+      tags:
+      - Inventory
+    post:
+      description: Records that the entity was found, is missing, or is retired (archived,
+        with a reason) by the current user. Retiring with the reason "sold" also fills
+        the sale fields.
+      parameters:
+      - description: Entity ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Inventory check
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/repo.InventoryCheck'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/repo.EntityOut'
+      security:
+      - Bearer: []
+      summary: Record an inventory check
+      tags:
+      - Inventory
   /v1/entities/{id}/maintenance:
     get:
       parameters:

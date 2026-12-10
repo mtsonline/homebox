@@ -1,0 +1,67 @@
+import { describe, expect, test } from "vitest";
+import { inventoryDueBefore, locationWithDescendants, parseScannedCode } from "./use-inventory";
+
+const ID = "0b7e6c1e-3c8a-4f4e-9d0e-6c2f1a7b9e01";
+
+describe("parseScannedCode", () => {
+  test("Homebox labels", () => {
+    expect(parseScannedCode(`https://hb.example/item/${ID}`, false)).toEqual({ kind: "entity", id: ID });
+    expect(parseScannedCode(`https://hb.example/location/${ID.toUpperCase()}/`, false)).toEqual({
+      kind: "entity",
+      id: ID,
+    });
+    expect(parseScannedCode("https://hb.example/a/000-123", false)).toEqual({ kind: "asset", assetId: "000-123" });
+    expect(parseScannedCode("https://hb.example/assets/000-123", false)).toEqual({ kind: "asset", assetId: "000-123" });
+  });
+
+  test("typed asset IDs, with scanner suffix", () => {
+    expect(parseScannedCode("000-042\r\n", false)).toEqual({ kind: "asset", assetId: "000-042" });
+    expect(parseScannedCode("#000-042", false)).toEqual({ kind: "asset", assetId: "000-042" });
+  });
+
+  test("other codes depend on external codes", () => {
+    expect(parseScannedCode("SHELF-01", true)).toEqual({ kind: "external", code: "SHELF-01" });
+    expect(parseScannedCode("SHELF-01", false)).toEqual({ kind: "unknown", code: "SHELF-01" });
+    // A foreign URL is an external code, not a Homebox label.
+    expect(parseScannedCode("https://acme.example/tag/7", true)).toEqual({
+      kind: "external",
+      code: "https://acme.example/tag/7",
+    });
+  });
+});
+
+describe("locationWithDescendants", () => {
+  const tree = [
+    {
+      id: "a",
+      name: "A",
+      type: "location",
+      children: [
+        { id: "b", name: "B", type: "location", children: [{ id: "c", name: "C", type: "location", children: [] }] },
+      ],
+    },
+    { id: "d", name: "D", type: "location", children: [] },
+  ];
+
+  test("includes nested locations", () => {
+    expect(locationWithDescendants(tree, "a")).toEqual(["a", "b", "c"]);
+    expect(locationWithDescendants(tree, "b")).toEqual(["b", "c"]);
+    expect(locationWithDescendants(tree, "d")).toEqual(["d"]);
+  });
+
+  test("falls back to the location itself", () => {
+    expect(locationWithDescendants(null, "x")).toEqual(["x"]);
+    expect(locationWithDescendants(tree, "x")).toEqual(["x"]);
+  });
+});
+
+describe("inventoryDueBefore", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  test("choices", () => {
+    expect(inventoryDueBefore("all", undefined, now)).toBeUndefined();
+    expect(inventoryDueBefore("missing", undefined, now)).toBeUndefined();
+    expect(inventoryDueBefore("never", undefined, now)).toBe("1970-01-01");
+    expect(inventoryDueBefore("custom", "2026-06-01", now)).toBe("2026-06-01");
+    expect(inventoryDueBefore("3", undefined, now)!.slice(0, 7)).toBe("2026-09");
+  });
+});

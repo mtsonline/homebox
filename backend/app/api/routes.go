@@ -223,6 +223,9 @@ func (a *app) mountRoutes(r *chi.Mux, chain *errchain.ErrChain, repos *repo.AllR
 
 		// Entity maintenance endpoints
 		r.Get("/entities/{id}/maintenance", chain.ToHandlerFunc(v1Ctrl.HandleMaintenanceLogGet(), userMW...))
+		// Entity inventory (stocktake) endpoints
+		r.Get("/entities/{id}/inventory", chain.ToHandlerFunc(v1Ctrl.HandleInventoryHistory(), userMW...))
+		r.Post("/entities/{id}/inventory", chain.ToHandlerFunc(v1Ctrl.HandleInventoryRecord(), userMW...))
 		r.Post("/entities/{id}/maintenance", chain.ToHandlerFunc(v1Ctrl.HandleMaintenanceEntryCreate(), userMW...))
 
 		r.Get("/assets/{id}", chain.ToHandlerFunc(v1Ctrl.HandleAssetGet(), userMW...))

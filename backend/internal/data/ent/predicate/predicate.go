@@ -39,6 +39,9 @@ type Group func(*sql.Selector)
 // GroupInvitationToken is the predicate function for groupinvitationtoken builders.
 type GroupInvitationToken func(*sql.Selector)
 
+// InventoryEvent is the predicate function for inventoryevent builders.
+type InventoryEvent func(*sql.Selector)
+
 // LabelTemplate is the predicate function for labeltemplate builders.
 type LabelTemplate func(*sql.Selector)
 

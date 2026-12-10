@@ -966,6 +966,145 @@
             "user_registered": "User registered"
         }
     },
+    "inventory": {
+        "action": {
+            "found": "Present",
+            "missing": "Missing",
+            "retire": "Retire…",
+            "skip": "Skip"
+        },
+        "announce": {
+            "already": "{name} is already checked.",
+            "current": "Current item: {name}.",
+            "here": "You are at {location}.",
+            "moved": "{name} moved to {location}.",
+            "not_in_list": "Not part of this list, recorded anyway.",
+            "recorded": "{name}: {status}.",
+            "recorded_next": "{name}: {status}. Next: {next}.",
+            "scanned": "{name}: present."
+        },
+        "card": {
+            "col_by": "By",
+            "col_date": "Date",
+            "col_note": "Comment",
+            "col_result": "Result",
+            "deleted_user": "Deleted user",
+            "hide_history": "Hide history",
+            "history": "Inventory history",
+            "last_checked": "Last checked {date}",
+            "last_checked_by": "Last checked {date} by {name}",
+            "mark_found": "Mark as present now",
+            "marked_found": "Recorded as present.",
+            "never": "Never checked",
+            "no_history": "No checks yet.",
+            "show_history": "Show history",
+            "title": "Inventory"
+        },
+        "current": {
+            "none": "All items in this list are checked.",
+            "stored_in": "Stored in",
+            "title": "Current item"
+        },
+        "disabled": "Inventory is turned off for this collection.",
+        "disabled_link": "Turn it on in the collection settings.",
+        "due": {
+            "1": "Not checked in the last month",
+            "12": "Not checked in the last 12 months",
+            "3": "Not checked in the last 3 months",
+            "6": "Not checked in the last 6 months",
+            "all": "All items",
+            "custom": "Not checked since a date…",
+            "missing": "Marked as missing",
+            "never": "Never checked"
+        },
+        "finish": {
+            "button": "Finish inventory",
+            "confirm_missing": "Mark the remaining item as missing? | Mark the {count} remaining items as missing?",
+            "done": "Inventory finished.",
+            "hint": "Items not checked yet ({count}) will be marked as missing."
+        },
+        "last_checked": "Last checked",
+        "list": {
+            "done": "Checked now ({count})",
+            "done_empty": "Nothing checked yet.",
+            "open": "To check ({count})",
+            "open_empty": "Nothing left to check."
+        },
+        "move": {
+            "confirm": "Move here",
+            "dismiss": "Keep",
+            "no_location": "no location",
+            "question": "“{name}” is stored at {from}. Move it to {to}?",
+            "title": "Move item"
+        },
+        "never": "Never",
+        "new_run": "New inventory",
+        "progress": {
+            "scope": "in {location}",
+            "text": "{done} of {total} checked",
+            "title": "Progress"
+        },
+        "reason": {
+            "broken": "Broken",
+            "disposed": "Disposed of",
+            "donated": "Given away",
+            "lost": "Lost",
+            "other": "Other",
+            "sold": "Sold"
+        },
+        "retire": {
+            "description": "The item is archived and kept with its history. Choose why it is gone.",
+            "note": "Comment (optional)",
+            "reason": "Reason",
+            "submit": "Retire",
+            "title": "Retire “{name}”"
+        },
+        "scan": {
+            "camera_start": "Start camera",
+            "camera_stop": "Stop camera",
+            "code_hint": "Scan with the camera or a hardware scanner, or type an asset ID (000-001). Scanning an item marks it as present.",
+            "code_label": "Label or code",
+            "code_submit": "Check",
+            "here": "You are at: {location}",
+            "here_unknown": "Scan a location label to set where you are.",
+            "not_found": "No item or location has this code.",
+            "title": "Scan"
+        },
+        "settings": {
+            "description": "Check items against what is really there: scan or tick them off, mark missing ones, and retire items that are gone. Records when and by whom each item was last checked.",
+            "label": "Inventory"
+        },
+        "start": {
+            "custom_date_required": "Please pick a date.",
+            "description": "Pick which items to check. Progress is saved with every item, so you can stop at any time and continue later with the same choice.",
+            "due": "Items to check",
+            "location": "Location",
+            "location_hint": "Includes all locations inside it. Leave empty for the whole collection.",
+            "since": "Not checked since",
+            "submit": "Start",
+            "title": "Start an inventory"
+        },
+        "start_here": "Start inventory here",
+        "status": {
+            "found": "Present",
+            "missing": "Missing",
+            "moved": "Moved",
+            "retired": "Retired"
+        },
+        "summary": {
+            "found": "Present: {count}",
+            "missing": "Missing: {count}",
+            "missing_list": "Missing items",
+            "moved": "Moved: {count}",
+            "retired": "Retired: {count}",
+            "title": "Inventory finished"
+        },
+        "toast": {
+            "load_failed": "Could not load the items to check.",
+            "move_failed": "Could not move the item.",
+            "record_failed": "Could not save the check of “{name}”."
+        }
+    },
     "items": {
         "add": "Add",
         "advanced": "Advanced",
@@ -1217,6 +1356,7 @@
         "create_location": "Location",
         "create_tag": "Tag",
         "home": "Home",
+        "inventory": "Inventory",
         "locations": "Locations",
         "maintenance": "Maintenance",
         "profile": "Profile",

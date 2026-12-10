@@ -1,0 +1,719 @@
+<script setup lang="ts">
+  import { computed, nextTick, ref, watch } from "vue";
+  import { useI18n } from "vue-i18n";
+  import type { Result } from "@zxing/library";
+  import BaseContainer from "@/components/Base/Container.vue";
+  import { Button } from "@/components/ui/button";
+  import { Input } from "@/components/ui/input";
+  import { Label } from "@/components/ui/label";
+  import { Badge } from "@/components/ui/badge";
+  import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+  import { toast } from "@/components/ui/sonner";
+  import { DialogID, useDialog } from "@/components/ui/dialog-provider/utils";
+  import LocationSelector from "~/components/Location/Selector.vue";
+  import InventoryRetireDialog from "~/components/Inventory/RetireDialog.vue";
+  import MdiCheck from "~icons/mdi/check";
+  import MdiHelpCircleOutline from "~icons/mdi/help-circle-outline";
+  import MdiArchiveArrowDownOutline from "~icons/mdi/archive-arrow-down-outline";
+  import MdiSkipNext from "~icons/mdi/skip-next";
+  import MdiCameraOutline from "~icons/mdi/camera-outline";
+  import MdiCameraOff from "~icons/mdi/camera-off";
+  import MdiMapMarker from "~icons/mdi/map-marker";
+  import MdiClipboardCheckOutline from "~icons/mdi/clipboard-check-outline";
+  import { useCodeScanner } from "~/composables/use-code-scanner";
+  import { entityPath } from "~/composables/use-external-codes";
+  import {
+    inventoryDueBefore,
+    locationWithDescendants,
+    useInventory,
+    type InventoryDue,
+    type InventoryStatus,
+  } from "~/composables/use-inventory";
+  import type { EntityOut, EntitySummary, InventoryCheck } from "~~/lib/api/types/data-contracts";
+  import { useLocationStore } from "~~/stores/locations";
+
+  definePageMeta({
+    middleware: ["auth"],
+  });
+
+  const { t } = useI18n();
+  useHead({ title: "HomeBox | " + t("menu.inventory") });
+
+  const api = useUserApi();
+  const route = useRoute();
+  const router = useRouter();
+  const confirm = useConfirm();
+  const { openDialog } = useDialog();
+  const { enabled, resolve } = useInventory();
+  const locationStore = useLocationStore();
+  const idBase = useId();
+
+  // ---------------------------------------------------------------------------
+  // Setup: the run is defined by its filters, kept in the URL so it can be
+  // resumed (reload, other device) without any server-side session.
+
+  const DUE_CHOICES: InventoryDue[] = ["never", "1", "3", "6", "12", "custom", "missing", "all"];
+
+  const formLocation = ref<EntitySummary | null>(null);
+  const formDue = ref<InventoryDue>("never");
+  const formSince = ref("");
+
+  const runLocationId = computed(() => (typeof route.query.loc === "string" ? route.query.loc : ""));
+  const runDue = computed<InventoryDue | null>(() => {
+    const d = route.query.due;
+    return typeof d === "string" && (DUE_CHOICES as string[]).includes(d) ? (d as InventoryDue) : null;
+  });
+  const runSince = computed(() => (typeof route.query.since === "string" ? route.query.since : ""));
+  const running = computed(() => runDue.value !== null);
+
+  // "Start inventory here" on a location page pre-selects that location.
+  onMounted(async () => {
+    const prefill = route.query.prefill;
+    if (typeof prefill !== "string" || running.value) return;
+    const res = await api.items.get(prefill);
+    if (!res.error && res.data?.entityType?.isLocation) {
+      formLocation.value = res.data as unknown as EntitySummary;
+    }
+  });
+
+  function start() {
+    if (formDue.value === "custom" && !formSince.value) {
+      toast.error(t("inventory.start.custom_date_required"));
+      return;
+    }
+    void router.push({
+      query: {
+        due: formDue.value,
+        ...(formLocation.value ? { loc: formLocation.value.id } : {}),
+        ...(formDue.value === "custom" ? { since: formSince.value } : {}),
+      },
+    });
+  }
+
+  function newRun() {
+    void router.push({ query: {} });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Run state
+
+  type RunResult = { status: InventoryStatus; name: string; id: string; moved?: boolean };
+
+  const loading = ref(false);
+  const items = ref<EntitySummary[]>([]);
+  const results = ref<Record<string, RunResult>>({});
+  const currentId = ref<string | null>(null);
+  const scopeLocation = ref<{ id: string; name: string } | null>(null);
+  /** Where the user says they are standing; used for "move here". */
+  const hereLocation = ref<{ id: string; name: string } | null>(null);
+  const movePrompt = ref<{ entity: EntityOut; from: string } | null>(null);
+  const announcement = ref("");
+  const busy = ref(false);
+  const finished = ref(false);
+
+  const openItems = computed(() => items.value.filter(i => !results.value[i.id]));
+  const doneList = computed(() => Object.values(results.value));
+  const current = computed(() => openItems.value.find(i => i.id === currentId.value) ?? openItems.value[0] ?? null);
+  const counts = computed(() => {
+    const c = { found: 0, missing: 0, retired: 0, moved: 0 };
+    for (const r of doneList.value) {
+      c[r.status]++;
+      if (r.moved) c.moved++;
+    }
+    return c;
+  });
+  const total = computed(() => items.value.length);
+  const doneInList = computed(() => items.value.length - openItems.value.length);
+  const progress = computed(() => (total.value ? Math.round((doneInList.value / total.value) * 100) : 100));
+
+  function announce(msg: string) {
+    // Clear first so repeating the same text is announced again.
+    announcement.value = "";
+    void nextTick(() => (announcement.value = msg));
+  }
+
+  async function loadRun() {
+    if (!running.value) return;
+    loading.value = true;
+    finished.value = false;
+    results.value = {};
+    currentId.value = null;
+    movePrompt.value = null;
+
+    try {
+      if (locationStore.tree === null) {
+        await locationStore.refreshTree();
+      }
+
+      let parentIds: string[] | undefined;
+      scopeLocation.value = null;
+      if (runLocationId.value) {
+        parentIds = locationWithDescendants(locationStore.tree, runLocationId.value);
+        const loc = await api.items.get(runLocationId.value);
+        if (!loc.error && loc.data) {
+          scopeLocation.value = { id: loc.data.id, name: loc.data.name };
+        }
+      }
+      hereLocation.value = scopeLocation.value;
+
+      const res = await api.items.getAll({
+        parentIds,
+        inventoryDueBefore: inventoryDueBefore(runDue.value!, runSince.value),
+        inventoryStatus: runDue.value === "missing" ? ["missing"] : undefined,
+        orderBy: "location",
+      });
+      if (res.error || !res.data) {
+        toast.error(t("inventory.toast.load_failed"));
+        items.value = [];
+        return;
+      }
+      items.value = res.data.items;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  watch(
+    () => [runDue.value, runLocationId.value, runSince.value],
+    () => {
+      if (running.value) {
+        void loadRun();
+      } else {
+        items.value = [];
+        results.value = {};
+        finished.value = false;
+      }
+    },
+    { immediate: true }
+  );
+
+  function nextAfter(id: string) {
+    const idx = openItems.value.findIndex(i => i.id === id);
+    const next = openItems.value[idx + 1] ?? openItems.value.find(i => i.id !== id) ?? null;
+    currentId.value = next?.id ?? null;
+    return next;
+  }
+
+  /** Records a check and updates the run. Returns the updated entity or null. */
+  async function record(
+    entity: { id: string; name: string },
+    check: InventoryCheck,
+    opts: { silent?: boolean } = {}
+  ): Promise<EntityOut | null> {
+    const res = await api.items.inventory.record(entity.id, check);
+    if (res.error || !res.data) {
+      toast.error(t("inventory.toast.record_failed", { name: entity.name }));
+      return null;
+    }
+
+    const wasCurrent = current.value?.id === entity.id;
+    const next = wasCurrent ? nextAfter(entity.id) : current.value;
+    results.value = {
+      ...results.value,
+      [entity.id]: { id: entity.id, name: entity.name, status: check.status },
+    };
+
+    if (!opts.silent) {
+      const status = t(`inventory.status.${check.status}`);
+      announce(
+        next
+          ? t("inventory.announce.recorded_next", { name: entity.name, status, next: next.name })
+          : t("inventory.announce.recorded", { name: entity.name, status })
+      );
+    }
+    return res.data;
+  }
+
+  async function markCurrent(status: "found" | "missing") {
+    if (!current.value || busy.value) return;
+    busy.value = true;
+    try {
+      const out = await record(current.value, { status });
+      if (out && status === "found") offerMove(out);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  function skipCurrent() {
+    if (!current.value) return;
+    const next = nextAfter(current.value.id);
+    if (next) announce(t("inventory.announce.current", { name: next.name }));
+  }
+
+  function retire(entity: { id: string; name: string }) {
+    openDialog(DialogID.InventoryRetire, {
+      params: { entity: { id: entity.id, name: entity.name } },
+      onClose: async check => {
+        if (!check) return;
+        busy.value = true;
+        try {
+          await record(entity, check);
+        } finally {
+          busy.value = false;
+        }
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Moving a found item to where the user is standing
+
+  function offerMove(entity: EntityOut) {
+    movePrompt.value = null;
+    if (!hereLocation.value) return;
+    const storedAt = entity.location?.id;
+    if (storedAt === hereLocation.value.id) return;
+    movePrompt.value = { entity, from: entity.location?.name ?? t("inventory.move.no_location") };
+  }
+
+  async function moveHere() {
+    const prompt = movePrompt.value;
+    const here = hereLocation.value;
+    if (!prompt || !here) return;
+    const res = await api.items.patch(prompt.entity.id, { id: prompt.entity.id, parentId: here.id });
+    if (res.error) {
+      toast.error(t("inventory.toast.move_failed"));
+      return;
+    }
+    const r = results.value[prompt.entity.id];
+    if (r) results.value = { ...results.value, [r.id]: { ...r, moved: true } };
+    movePrompt.value = null;
+    announce(t("inventory.announce.moved", { name: prompt.entity.name, location: here.name }));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scanning: camera or typed/hardware scanner input
+
+  const cameraOn = ref(false);
+  const video = ref<HTMLVideoElement>();
+  const codeInput = ref("");
+  const scanError = ref<string | null>(null);
+
+  const {
+    sources,
+    selectedSource,
+    errorMessage: cameraError,
+    resume,
+  } = useCodeScanner({
+    video,
+    active: cameraOn,
+    onResult: async (result: Result) => {
+      const text = result.getText();
+      const now = Date.now();
+      // A label stays in view for a while; ignore it until another code was
+      // read or a few seconds passed.
+      if (text !== lastCameraCode.text || now - lastCameraCode.at > CAMERA_REPEAT_MS) {
+        lastCameraCode = { text, at: now };
+        await handleCode(text);
+      } else {
+        lastCameraCode.at = now;
+      }
+      setTimeout(resume, 500);
+    },
+  });
+
+  const CAMERA_REPEAT_MS = 4000;
+  let lastCameraCode = { text: "", at: 0 };
+
+  async function submitCode() {
+    const code = codeInput.value;
+    codeInput.value = "";
+    await handleCode(code);
+  }
+
+  async function handleCode(raw: string) {
+    if (!raw.trim() || busy.value) return;
+    scanError.value = null;
+    busy.value = true;
+    try {
+      const { entity } = await resolve(raw);
+      if (!entity) {
+        scanError.value = t("inventory.scan.not_found");
+        announce(scanError.value);
+        return;
+      }
+
+      if (entity.entityType?.isLocation) {
+        hereLocation.value = { id: entity.id, name: entity.name };
+        movePrompt.value = null;
+        announce(t("inventory.announce.here", { location: entity.name }));
+        return;
+      }
+
+      if (results.value[entity.id]) {
+        announce(t("inventory.announce.already", { name: entity.name }));
+        return;
+      }
+
+      // Items outside this list (not due, other location) are checked too;
+      // they show up in the done list but don't change the progress.
+      const inList = items.value.some(i => i.id === entity.id);
+      const out = await record(entity, { status: "found" }, { silent: true });
+      if (!out) return;
+      const next = current.value;
+      announce(
+        [
+          t("inventory.announce.scanned", { name: entity.name }),
+          inList ? "" : t("inventory.announce.not_in_list"),
+          next ? t("inventory.announce.current", { name: next.name }) : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      );
+      offerMove(out);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Finishing
+
+  async function finish() {
+    const rest = [...openItems.value];
+    if (rest.length > 0) {
+      const { isCanceled } = await confirm.open(
+        t("inventory.finish.confirm_missing", { count: rest.length }, rest.length)
+      );
+      if (isCanceled) return;
+      busy.value = true;
+      try {
+        for (const item of rest) {
+          await record(item, { status: "missing" }, { silent: true });
+        }
+      } finally {
+        busy.value = false;
+      }
+    }
+    cameraOn.value = false;
+    finished.value = true;
+    announce(t("inventory.finish.done"));
+  }
+
+  const summaryHeading = ref<HTMLElement | null>(null);
+  watch(finished, async f => {
+    if (f) {
+      await nextTick();
+      summaryHeading.value?.focus();
+    }
+  });
+
+  function fmtLastChecked(item: EntitySummary) {
+    return item.lastInventoriedAt ? fmtDate(item.lastInventoriedAt, "relative") : t("inventory.never");
+  }
+
+  function thumb(item: EntitySummary) {
+    const id = item.thumbnailId ?? item.imageId;
+    return id ? api.authURL(`/entities/${item.id}/attachments/${id}`) : null;
+  }
+
+  function statusVariant(s: InventoryStatus) {
+    return s === "found" ? "default" : s === "missing" ? "destructive" : "secondary";
+  }
+</script>
+
+<template>
+  <BaseContainer id="inventory-page" class="flex flex-col gap-6">
+    <InventoryRetireDialog />
+
+    <header class="flex flex-wrap items-center justify-between gap-2">
+      <h1 class="flex items-center gap-2 text-2xl font-semibold leading-none tracking-tight">
+        <MdiClipboardCheckOutline aria-hidden="true" />
+        {{ $t("menu.inventory") }}
+      </h1>
+      <Button v-if="running" variant="outline" size="sm" @click="newRun">{{ $t("inventory.new_run") }}</Button>
+    </header>
+
+    <div v-if="!enabled" class="rounded-md border bg-card p-4 text-sm text-muted-foreground">
+      {{ $t("inventory.disabled") }}
+      <NuxtLink to="/collection/settings" class="font-medium underline">{{ $t("inventory.disabled_link") }}</NuxtLink>
+    </div>
+
+    <!-- Setup -->
+    <section
+      v-else-if="!running"
+      class="flex max-w-xl flex-col gap-4 rounded-md border bg-card p-4"
+      :aria-labelledby="`${idBase}-start`"
+    >
+      <h2 :id="`${idBase}-start`" class="text-lg font-semibold">{{ $t("inventory.start.title") }}</h2>
+      <p class="text-sm text-muted-foreground">{{ $t("inventory.start.description") }}</p>
+
+      <form class="flex flex-col gap-4" @submit.prevent="start">
+        <div>
+          <LocationSelector v-model="formLocation" :label="$t('inventory.start.location')" />
+          <p class="mt-1 px-1 text-xs text-muted-foreground">{{ $t("inventory.start.location_hint") }}</p>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <Label :for="`${idBase}-due`" class="px-1">{{ $t("inventory.start.due") }}</Label>
+          <Select v-model="formDue">
+            <SelectTrigger :id="`${idBase}-due`" class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="d in DUE_CHOICES" :key="d" :value="d">{{ $t(`inventory.due.${d}`) }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div v-if="formDue === 'custom'" class="flex flex-col gap-1.5">
+          <Label :for="`${idBase}-since`" class="px-1">{{ $t("inventory.start.since") }}</Label>
+          <Input :id="`${idBase}-since`" v-model="formSince" type="date" required />
+        </div>
+
+        <div>
+          <Button type="submit">{{ $t("inventory.start.submit") }}</Button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Run -->
+    <template v-else>
+      <p v-if="loading" class="text-sm text-muted-foreground">{{ $t("global.loading") }}</p>
+
+      <template v-else-if="!finished">
+        <section class="flex flex-col gap-2" :aria-labelledby="`${idBase}-progress`">
+          <h2 :id="`${idBase}-progress`" class="sr-only">{{ $t("inventory.progress.title") }}</h2>
+          <p class="text-sm">
+            {{ $t("inventory.progress.text", { done: doneInList, total }) }}
+            <span v-if="scopeLocation" class="text-muted-foreground">
+              · {{ $t("inventory.progress.scope", { location: scopeLocation.name }) }}
+            </span>
+            <span class="text-muted-foreground"> · {{ $t(`inventory.due.${runDue}`) }}</span>
+          </p>
+          <div
+            class="h-2 w-full overflow-hidden rounded-full bg-secondary"
+            role="progressbar"
+            :aria-valuenow="doneInList"
+            aria-valuemin="0"
+            :aria-valuemax="total"
+            :aria-label="$t('inventory.progress.title')"
+          >
+            <div class="h-full bg-primary transition-all" :style="{ width: `${progress}%` }" />
+          </div>
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+          <!-- Scan -->
+          <section class="flex flex-col gap-3 rounded-md border bg-card p-4" :aria-labelledby="`${idBase}-scan`">
+            <h2 :id="`${idBase}-scan`" class="text-lg font-semibold">{{ $t("inventory.scan.title") }}</h2>
+
+            <p class="flex items-center gap-1 text-sm">
+              <MdiMapMarker class="size-4 shrink-0" aria-hidden="true" />
+              <span v-if="hereLocation">{{ $t("inventory.scan.here", { location: hereLocation.name }) }}</span>
+              <span v-else class="text-muted-foreground">{{ $t("inventory.scan.here_unknown") }}</span>
+            </p>
+
+            <form class="flex flex-col gap-1.5" @submit.prevent="submitCode">
+              <Label :for="`${idBase}-code`" class="px-1">{{ $t("inventory.scan.code_label") }}</Label>
+              <div class="flex gap-2">
+                <Input
+                  :id="`${idBase}-code`"
+                  v-model="codeInput"
+                  class="font-mono"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  :aria-describedby="`${idBase}-code-hint`"
+                />
+                <Button type="submit" variant="secondary" :disabled="busy || !codeInput.trim()">
+                  {{ $t("inventory.scan.code_submit") }}
+                </Button>
+              </div>
+              <p :id="`${idBase}-code-hint`" class="px-1 text-xs text-muted-foreground">
+                {{ $t("inventory.scan.code_hint") }}
+              </p>
+            </form>
+
+            <div
+              v-if="scanError"
+              class="rounded-md border border-destructive bg-destructive/10 p-3 text-sm"
+              role="alert"
+            >
+              {{ scanError }}
+            </div>
+
+            <Button variant="outline" :aria-pressed="cameraOn" @click="cameraOn = !cameraOn">
+              <component :is="cameraOn ? MdiCameraOff : MdiCameraOutline" class="mr-2" aria-hidden="true" />
+              {{ cameraOn ? $t("inventory.scan.camera_stop") : $t("inventory.scan.camera_start") }}
+            </Button>
+            <template v-if="cameraOn">
+              <div
+                v-if="cameraError"
+                class="rounded-md border border-destructive bg-destructive/10 p-3 text-sm"
+                role="alert"
+              >
+                {{ cameraError }}
+              </div>
+              <!-- eslint-disable-next-line tailwindcss/no-custom-classname -->
+              <video ref="video" class="aspect-video w-full rounded-lg bg-muted" poster="data:image/gif,AAAA" muted />
+              <Select v-if="sources.length > 1" v-model="selectedSource">
+                <SelectTrigger class="w-full" :aria-label="$t('scanner.select_video_source')">
+                  <SelectValue :placeholder="$t('scanner.select_video_source')" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="s in sources" :key="s.deviceId" :value="s.deviceId">{{ s.label }}</SelectItem>
+                </SelectContent>
+              </Select>
+            </template>
+
+            <div
+              v-if="movePrompt && hereLocation"
+              class="flex flex-col gap-2 rounded-md border bg-accent p-3 text-sm text-accent-foreground"
+              role="group"
+              :aria-label="$t('inventory.move.title')"
+            >
+              <p>
+                {{
+                  $t("inventory.move.question", {
+                    name: movePrompt.entity.name,
+                    from: movePrompt.from,
+                    to: hereLocation.name,
+                  })
+                }}
+              </p>
+              <div class="flex gap-2">
+                <Button size="sm" @click="moveHere">{{ $t("inventory.move.confirm") }}</Button>
+                <Button size="sm" variant="ghost" @click="movePrompt = null">{{ $t("inventory.move.dismiss") }}</Button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Current item -->
+          <section class="flex flex-col gap-3 rounded-md border bg-card p-4" :aria-labelledby="`${idBase}-current`">
+            <h2 :id="`${idBase}-current`" class="text-lg font-semibold">{{ $t("inventory.current.title") }}</h2>
+
+            <p v-if="!current" class="text-sm text-muted-foreground">{{ $t("inventory.current.none") }}</p>
+            <template v-else>
+              <div class="flex gap-3">
+                <img
+                  v-if="thumb(current)"
+                  :src="thumb(current)!"
+                  alt=""
+                  class="size-24 shrink-0 rounded-md border object-cover"
+                />
+                <div class="min-w-0">
+                  <h3 class="text-base font-semibold">
+                    <NuxtLink :to="entityPath(current)" class="hover:underline">{{ current.name }}</NuxtLink>
+                  </h3>
+                  <dl class="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-sm">
+                    <template v-if="current.parent">
+                      <dt class="text-muted-foreground">{{ $t("inventory.current.stored_in") }}</dt>
+                      <dd>{{ current.parent.name }}</dd>
+                    </template>
+                    <template v-if="current.assetId && current.assetId !== '000-000'">
+                      <dt class="text-muted-foreground">{{ $t("items.asset_id") }}</dt>
+                      <dd class="font-mono">{{ current.assetId }}</dd>
+                    </template>
+                    <dt class="text-muted-foreground">{{ $t("inventory.last_checked") }}</dt>
+                    <dd>{{ fmtLastChecked(current) }}</dd>
+                    <template v-if="current.quantity > 1">
+                      <dt class="text-muted-foreground">{{ $t("global.quantity") }}</dt>
+                      <dd>{{ current.quantity }}</dd>
+                    </template>
+                  </dl>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <Button :disabled="busy" @click="markCurrent('found')">
+                  <MdiCheck class="mr-1" aria-hidden="true" /> {{ $t("inventory.action.found") }}
+                </Button>
+                <Button variant="outline" :disabled="busy" @click="markCurrent('missing')">
+                  <MdiHelpCircleOutline class="mr-1" aria-hidden="true" /> {{ $t("inventory.action.missing") }}
+                </Button>
+                <Button variant="outline" :disabled="busy" @click="retire(current)">
+                  <MdiArchiveArrowDownOutline class="mr-1" aria-hidden="true" /> {{ $t("inventory.action.retire") }}
+                </Button>
+                <Button variant="ghost" :disabled="busy || openItems.length < 2" @click="skipCurrent">
+                  <MdiSkipNext class="mr-1" aria-hidden="true" /> {{ $t("inventory.action.skip") }}
+                </Button>
+              </div>
+            </template>
+          </section>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+          <section class="rounded-md border bg-card p-4" :aria-labelledby="`${idBase}-open`">
+            <h2 :id="`${idBase}-open`" class="mb-2 text-lg font-semibold">
+              {{ $t("inventory.list.open", { count: openItems.length }) }}
+            </h2>
+            <p v-if="openItems.length === 0" class="text-sm text-muted-foreground">
+              {{ $t("inventory.list.open_empty") }}
+            </p>
+            <ul v-else class="max-h-96 divide-y overflow-y-auto">
+              <li v-for="item in openItems" :key="item.id" class="flex items-center justify-between gap-2 py-1.5">
+                <button
+                  type="button"
+                  class="min-w-0 flex-1 truncate rounded text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  :aria-current="current?.id === item.id ? 'true' : undefined"
+                  :class="{ 'font-semibold': current?.id === item.id }"
+                  @click="currentId = item.id"
+                >
+                  {{ item.name }}
+                  <span v-if="item.parent" class="text-muted-foreground"> · {{ item.parent.name }}</span>
+                </button>
+              </li>
+            </ul>
+          </section>
+
+          <section class="rounded-md border bg-card p-4" :aria-labelledby="`${idBase}-done`">
+            <h2 :id="`${idBase}-done`" class="mb-2 text-lg font-semibold">
+              {{ $t("inventory.list.done", { count: doneList.length }) }}
+            </h2>
+            <p v-if="doneList.length === 0" class="text-sm text-muted-foreground">
+              {{ $t("inventory.list.done_empty") }}
+            </p>
+            <ul v-else class="max-h-96 divide-y overflow-y-auto">
+              <li
+                v-for="r in [...doneList].reverse()"
+                :key="r.id"
+                class="flex items-center justify-between gap-2 py-1.5"
+              >
+                <NuxtLink :to="`/item/${r.id}`" class="min-w-0 truncate text-sm hover:underline">{{ r.name }}</NuxtLink>
+                <span class="flex shrink-0 gap-1">
+                  <Badge v-if="r.moved" variant="outline">{{ $t("inventory.status.moved") }}</Badge>
+                  <Badge :variant="statusVariant(r.status)">{{ $t(`inventory.status.${r.status}`) }}</Badge>
+                </span>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div>
+          <Button :disabled="busy" @click="finish">{{ $t("inventory.finish.button") }}</Button>
+          <p v-if="openItems.length > 0" class="mt-1 text-xs text-muted-foreground">
+            {{ $t("inventory.finish.hint", { count: openItems.length }) }}
+          </p>
+        </div>
+      </template>
+
+      <!-- Summary -->
+      <section v-else class="flex flex-col gap-3 rounded-md border bg-card p-4" :aria-labelledby="`${idBase}-summary`">
+        <h2 :id="`${idBase}-summary`" ref="summaryHeading" tabindex="-1" class="text-lg font-semibold outline-none">
+          {{ $t("inventory.summary.title") }}
+        </h2>
+        <ul class="text-sm">
+          <li>{{ $t("inventory.summary.found", { count: counts.found }) }}</li>
+          <li>{{ $t("inventory.summary.missing", { count: counts.missing }) }}</li>
+          <li>{{ $t("inventory.summary.retired", { count: counts.retired }) }}</li>
+          <li v-if="counts.moved">{{ $t("inventory.summary.moved", { count: counts.moved }) }}</li>
+        </ul>
+        <template v-if="counts.missing">
+          <h3 class="font-medium">{{ $t("inventory.summary.missing_list") }}</h3>
+          <ul class="list-inside list-disc text-sm">
+            <li v-for="r in doneList.filter(x => x.status === 'missing')" :key="r.id">
+              <NuxtLink :to="`/item/${r.id}`" class="hover:underline">{{ r.name }}</NuxtLink>
+            </li>
+          </ul>
+        </template>
+        <div>
+          <Button variant="outline" @click="newRun">{{ $t("inventory.new_run") }}</Button>
+        </div>
+      </section>
+    </template>
+
+    <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
+  </BaseContainer>
+</template>

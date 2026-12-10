@@ -5,6 +5,7 @@ import type {
   BarcodeProduct,
   GroupInvitation,
   EntitySummary,
+  InventoryCheck,
   MaintenanceEntry,
   MaintenanceEntryWithDetails,
 } from "~~/lib/api/types/data-contracts";
@@ -41,6 +42,7 @@ export enum DialogID {
   CreateEntityType = "create-entity-type",
   UpdateEntityType = "update-entity-type",
   WipeInventory = "wipe-inventory",
+  InventoryRetire = "inventory-retire",
 }
 
 /**
@@ -90,6 +92,7 @@ export type DialogParamsMap = {
   [DialogID.UpdateLabelTemplate]: {
     templateId: string;
   };
+  [DialogID.InventoryRetire]: { entity: { id: string; name: string } };
 };
 
 /**
@@ -102,6 +105,8 @@ export type DialogResultMap = {
   [DialogID.WipeInventory]?: { wipeTags: boolean; wipeLocations: boolean; wipeMaintenance: boolean };
   [DialogID.CreateGroupInvite]?: GroupInvitation;
   [DialogID.Scanner]?: { externalCode: string };
+  /** The check to record; undefined when cancelled. */
+  [DialogID.InventoryRetire]?: InventoryCheck;
 };
 
 /** Helpers to split IDs by requirement */
