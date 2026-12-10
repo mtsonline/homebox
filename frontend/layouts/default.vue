@@ -26,12 +26,25 @@
     <CollectionInviteCreateModal />
     <SidebarProvider :default-open="sidebarState">
       <Sidebar collapsible="icon" :mobile-title="$t('global.main_navigation')">
-        <nav :aria-label="$t('global.main_navigation')" class="flex size-full min-h-0 flex-col">
+        <!--
+          The whole navigation scrolls as one. Only the menu used to scroll, so on
+          short screens (phones in landscape) the header took almost all the
+          height and the menu shrank to a sliver.
+        -->
+        <nav
+          :aria-label="$t('global.main_navigation')"
+          class="flex size-full min-h-0 flex-col overflow-y-auto overscroll-contain"
+        >
           <SidebarHeader class="items-center">
             <SidebarGroupLabel class="text-base group-data-[collapsible=icon]:hidden">{{
               $t("global.welcome", { username: username })
             }}</SidebarGroupLabel>
-            <NuxtLink class="group-data-[collapsible=icon]:hidden" to="/home" :aria-label="$t('menu.home')">
+            <!-- The logo is decoration; skip it where height is scarce. -->
+            <NuxtLink
+              class="group-data-[collapsible=icon]:hidden [@media(max-height:560px)]:hidden"
+              to="/home"
+              :aria-label="$t('menu.home')"
+            >
               <div class="flex size-24 items-center justify-center rounded-full bg-background-accent p-4">
                 <AppLogo aria-hidden="true" />
               </div>
@@ -83,7 +96,7 @@
             </DropdownMenu>
           </SidebarHeader>
 
-          <SidebarContent>
+          <SidebarContent class="flex-none overflow-visible">
             <SidebarGroup>
               <SidebarMenu>
                 <template v-for="n in visibleNav" :key="n.id">
@@ -115,9 +128,11 @@
                           <component :is="n.icon" />
                           <span>{{ n.name.value }}</span>
                         </SidebarMenuLink>
+                        <!-- Icon-only sidebar: no room for the toggle, and the sub-pages
+                             are reachable as tabs on the parent page. -->
                         <CollapsibleTrigger as-child>
                           <SidebarMenuButton
-                            class="flex size-12 items-center justify-center"
+                            class="flex size-12 items-center justify-center group-data-[collapsible=icon]:hidden"
                             :aria-label="$t('components.app.sidebar.toggle_section', { name: n.name.value })"
                           >
                             <MdiChevronRight
@@ -165,7 +180,7 @@
             </SidebarGroup>
           </SidebarContent>
 
-          <SidebarFooter>
+          <SidebarFooter class="mt-auto">
             <SidebarMenuButton
               class="flex justify-center group-data-[collapsible=icon]:justify-start group-data-[collapsible=icon]:bg-destructive group-data-[collapsible=icon]:text-destructive-foreground group-data-[collapsible=icon]:shadow-sm group-data-[collapsible=icon]:hover:bg-destructive/90"
               :tooltip="$t('global.sign_out')"
