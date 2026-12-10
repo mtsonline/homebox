@@ -1,7 +1,7 @@
 <template>
   <Dialog :dialog-id="DialogID.InventoryRetire">
-    <DialogContent>
-      <DialogHeader>
+    <DialogScrollContent>
+      <DialogHeader class="pr-8">
         <DialogTitle>{{ t("inventory.retire.title", { name: entity?.name ?? "" }) }}</DialogTitle>
         <DialogDescription>{{ t("inventory.retire.description") }}</DialogDescription>
       </DialogHeader>
@@ -54,7 +54,7 @@
           </Button>
         </DialogFooter>
       </form>
-    </DialogContent>
+    </DialogScrollContent>
   </Dialog>
 </template>
 
@@ -64,7 +64,7 @@
   import { DialogID, useDialog } from "@/components/ui/dialog-provider/utils";
   import {
     Dialog,
-    DialogContent,
+    DialogScrollContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
