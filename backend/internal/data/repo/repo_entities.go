@@ -75,6 +75,12 @@ type (
 		OnlyWithPhoto    bool    `json:"onlyWithPhoto"`
 		IncludeArchived  bool    `json:"includeArchived"`
 		FilterChildren   bool    `json:"filterChildren"` // when true, only return root entities (no parent)
+		// InventoryDueBefore keeps entities never inventoried or last
+		// inventoried before this time. Zero means no filter.
+		InventoryDueBefore time.Time `json:"inventoryDueBefore"`
+		// InventoryStatus keeps entities whose latest inventory result is one
+		// of these (found, missing, retired).
+		InventoryStatus []string `json:"inventoryStatus"`
 	}
 
 	DuplicateOptions struct {
@@ -185,6 +191,9 @@ type (
 		UpdatedAt   time.Time `json:"updatedAt"`
 		// ExternalCode is empty when the entity has none.
 		ExternalCode string `json:"externalCode"`
+		// Latest inventory check; both nil when never inventoried.
+		LastInventoriedAt *time.Time `json:"lastInventoriedAt,omitempty" extensions:"x-nullable,x-omitempty"`
+		InventoryStatus   *string    `json:"inventoryStatus,omitempty"   extensions:"x-nullable,x-omitempty"`
 
 		PurchasePrice float64 `json:"purchasePrice"`
 
@@ -252,6 +261,10 @@ type (
 		// Container-specific fields (for entities whose entity_type.is_location = true)
 		Children   []EntitySummary `json:"children,omitempty"`
 		TotalPrice float64         `json:"totalPrice,omitempty"`
+
+		// LastInventoriedBy is who did the latest inventory check; nil when
+		// never inventoried or that user was deleted.
+		LastInventoriedBy *InventoryUser `json:"lastInventoriedBy,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 
 	// EntityOutCount is used for container listing with child count.
@@ -309,6 +322,9 @@ func mapEntitySummary(e *ent.Entity) EntitySummary {
 		Archived:      e.Archived,
 		ExternalCode:  lo.FromPtr(e.ExternalCode),
 		PurchasePrice: e.PurchasePrice,
+
+		LastInventoriedAt: e.LastInventoriedAt,
+		InventoryStatus:   inventoryStatusPtr(e.InventoryStatus),
 
 		// Edges
 		Parent:     parent,
@@ -373,6 +389,7 @@ func mapEntityOut(e *ent.Entity) EntityOut {
 	}
 
 	return EntityOut{
+		LastInventoriedBy:        mapInventoryUser(e.Edges.LastInventoriedBy),
 		Parent:                   parent,
 		AssetID:                  AssetID(e.AssetID),
 		EntitySummary:            mapEntitySummary(e),
@@ -515,6 +532,7 @@ func (r *EntityRepository) getOneTx(ctx context.Context, tx *ent.Tx, where ...pr
 			})
 		}).
 		WithAttachments().
+		WithLastInventoriedBy().
 		Only(ctx)
 	if err != nil {
 		recordSpanError(span, err)
@@ -862,6 +880,11 @@ func applyEntityOrder(qb *ent.EntityQuery, gid uuid.UUID, q EntityQuery) (*ent.E
 		orderBy = entity.FieldArchived
 	case "purchasePrice":
 		orderBy = entity.FieldPurchasePrice
+	case "lastInventoriedAt":
+		// Never-inventoried entities (NULL) first when ascending, so a
+		// stocktake list starts with what is most overdue.
+		desc := q.OrderDirection == "desc"
+		return qb.Order(orderByNullable(entity.FieldLastInventoriedAt, desc)), entity.FieldLastInventoriedAt
 	case "location":
 		// Sort by the name of the nearest location ancestor.
 		return qb.Order(orderByLocation(gid, q.OrderDirection == "desc")), "location"
@@ -984,6 +1007,8 @@ func (r *EntityRepository) QueryByGroup(ctx context.Context, gid uuid.UUID, q En
 		if len(q.ParentItemIDs) > 0 {
 			andPredicates = append(andPredicates, entity.HasParentWith(entity.IDIn(q.ParentItemIDs...)))
 		}
+
+		andPredicates = append(andPredicates, inventoryPredicates(q)...)
 	}
 
 	if len(andPredicates) > 0 {
