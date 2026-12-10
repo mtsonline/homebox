@@ -7,6 +7,7 @@ export type CollectionSummary = {
   id: string;
   name: string;
   externalCodesEnabled: boolean;
+  inventoryEnabled: boolean;
 };
 
 const collections = ref<CollectionSummary[]>([]);
@@ -40,7 +41,12 @@ export const useCollections = () => {
       console.debug("[useCollections] Fetching all groups");
       const { data: allGroups } = await api.group.getAll();
       const available = Array.isArray(allGroups)
-        ? allGroups.map(g => ({ id: g.id, name: g.name, externalCodesEnabled: g.externalCodesEnabled === true }))
+        ? allGroups.map(g => ({
+            id: g.id,
+            name: g.name,
+            externalCodesEnabled: g.externalCodesEnabled === true,
+            inventoryEnabled: g.inventoryEnabled === true,
+          }))
         : [];
 
       collections.value = available;
