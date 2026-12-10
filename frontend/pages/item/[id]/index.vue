@@ -47,6 +47,7 @@
   import ItemAttachmentsList from "~/components/Item/AttachmentsList.vue";
   import ItemViewSelectable from "~/components/Item/View/Selectable.vue";
   import ExternalCodeDetailValue from "~/components/ExternalCode/DetailValue.vue";
+  import InventoryHistoryCard from "~/components/Inventory/HistoryCard.vue";
 
   const { t } = useI18n();
 
@@ -62,6 +63,7 @@
   const itemId = computed<string>(() => route.params.id as string);
   const preferences = useViewPreferences();
   const { enabled: externalCodesEnabled } = useExternalCodes();
+  const { enabled: inventoryEnabled } = useInventory();
 
   const temporaryDuplicateSettings = ref<DuplicateSettings>({
     copyMaintenance: preferences.value.duplicateSettings.copyMaintenance,
@@ -896,6 +898,8 @@
             <template #title> {{ $t("items.sold_details") }} </template>
             <DetailsSection :details="soldDetails" />
           </BaseCard>
+
+          <InventoryHistoryCard v-if="inventoryEnabled" :entity="item" @updated="refresh()" />
         </template>
       </div>
     </section>

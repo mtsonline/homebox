@@ -1,0 +1,80 @@
+---
+title: Inventory
+description: Check your items against what is really there, and keep track of when each item was last seen.
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+
+An **inventory** (stocktake) checks your records against reality: you walk through a room, scan or tick off what you
+find, and mark what is missing or gone. Homebox remembers for every item **when it was last checked, by whom, and with
+what result**, and keeps a history of all checks.
+
+The inventory is **off by default**. While it is off, nothing in Homebox looks or behaves differently.
+
+## Turning the inventory on
+
+<Steps>
+1. Open **Collection → Settings**.
+2. Switch on **Inventory**.
+3. Select **Update Group**.
+</Steps>
+
+**Inventory** then appears in the menu. Turning it off again only hides the feature; the recorded checks are kept.
+
+## Starting an inventory
+
+An inventory is simply a list of items to check. Choose:
+
+- **Location** — only items in this location and all locations inside it. Leave it empty for the whole collection.
+  On a location's page, **Start inventory here** opens the form with that location already selected.
+- **Items to check** — items never checked, not checked in the last 1, 3, 6 or 12 months, not checked since a date you
+  pick, items last marked as missing, or all items.
+
+Every check is saved immediately. There is no session to finish or lose: you can stop at any time and later start the
+same selection again to continue with what is left. The address of the page contains your choice, so you can also
+bookmark it or open it on another device.
+
+## Checking items
+
+The page shows the **current item** with its photo, where it is stored and when it was last checked. For each item:
+
+- **Present** — the item is here.
+- **Missing** — the item could not be found. It stays in your inventory and can be found in a later run with
+  **Items to check → Marked as missing**.
+- **Retire…** — the item is gone for good. Choose a reason (sold, disposed of, lost, broken, given away, other) and add a
+  comment if you like. The item is **archived**, not deleted, so its history stays available. With the reason
+  **Sold**, the sale date, buyer and price are filled into the item's sale details.
+- **Skip** — come back to it later.
+
+After each check the next item becomes the current one. You can also pick any item from the **To check** list.
+
+### Scanning
+
+Instead of clicking through the list you can scan labels, in any order:
+
+- Use **Start camera**, a handheld barcode scanner, or type into the **Label or code** field.
+- Homebox labels (item and location QR codes), asset IDs such as `000-001` and — when they are turned on —
+  [external codes](../external-codes/) are recognised.
+- Scanning an **item** records it as present. Items that are not part of the current list are recorded too.
+- Scanning a **location** label tells Homebox where you are. When you then scan an item that is stored somewhere else,
+  Homebox offers to **move it here**.
+
+<Aside type="tip">
+  Screen reader users hear the result of each check and the name of the next item, so the page can be used without
+  looking at it.
+</Aside>
+
+## Finishing
+
+**Finish inventory** marks every item still in the **To check** list as missing (after asking) and shows a summary with
+the missing items.
+
+## On the item page
+
+When the inventory is on, each item shows an **Inventory** section with the last check, who did it and the result,
+a button to record it as present right away, and the full history of checks.
+
+## Quantities
+
+The inventory checks whether an item is there, not how many of it there are. An item with a quantity of 10 is
+**Present** when you find it.
