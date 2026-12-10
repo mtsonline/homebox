@@ -8,6 +8,7 @@
         size="icon"
         role="combobox"
         :aria-expanded="open"
+        :aria-label="$t('components.template.apply_template')"
         :class="value ? 'border-primary text-primary' : ''"
       >
         <MdiFileDocumentOutline class="size-5" />
