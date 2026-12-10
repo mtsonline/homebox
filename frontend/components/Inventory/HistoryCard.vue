@@ -41,32 +41,52 @@
         <p v-else-if="history.length === 0" class="text-sm text-muted-foreground">
           {{ $t("inventory.card.no_history") }}
         </p>
-        <table v-else class="w-full text-left text-sm">
-          <caption class="sr-only">
-            {{
-              $t("inventory.card.history")
-            }}
-          </caption>
-          <thead>
-            <tr class="border-b text-muted-foreground">
-              <th scope="col" class="py-1 pr-2 font-medium">{{ $t("inventory.card.col_date") }}</th>
-              <th scope="col" class="py-1 pr-2 font-medium">{{ $t("inventory.card.col_result") }}</th>
-              <th scope="col" class="py-1 pr-2 font-medium">{{ $t("inventory.card.col_by") }}</th>
-              <th scope="col" class="py-1 font-medium">{{ $t("inventory.card.col_note") }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="ev in history" :key="ev.id" class="border-b last:border-0">
-              <td class="py-1 pr-2">{{ fmtDate(ev.createdAt, "short", "datetime") }}</td>
-              <td class="py-1 pr-2">
+        <template v-else>
+          <!-- Phones: one block per check instead of a cramped table. -->
+          <ul class="divide-y text-sm sm:hidden" :aria-label="$t('inventory.card.history')">
+            <li v-for="ev in history" :key="ev.id" class="py-2">
+              <p class="font-medium">
                 {{ $t(`inventory.status.${ev.status}`) }}
-                <span v-if="ev.reason" class="text-muted-foreground">({{ $t(`inventory.reason.${ev.reason}`) }})</span>
-              </td>
-              <td class="py-1 pr-2">{{ ev.user?.name ?? $t("inventory.card.deleted_user") }}</td>
-              <td class="whitespace-pre-wrap break-words py-1">{{ ev.note }}</td>
-            </tr>
-          </tbody>
-        </table>
+                <span v-if="ev.reason" class="font-normal text-muted-foreground">
+                  ({{ $t(`inventory.reason.${ev.reason}`) }})
+                </span>
+              </p>
+              <p class="text-muted-foreground">
+                {{ fmtDate(ev.createdAt, "short", "datetime") }} ·
+                {{ ev.user?.name ?? $t("inventory.card.deleted_user") }}
+              </p>
+              <p v-if="ev.note" class="whitespace-pre-wrap break-words">{{ ev.note }}</p>
+            </li>
+          </ul>
+          <table class="hidden w-full text-left text-sm sm:table">
+            <caption class="sr-only">
+              {{
+                $t("inventory.card.history")
+              }}
+            </caption>
+            <thead>
+              <tr class="border-b text-muted-foreground">
+                <th scope="col" class="py-1 pr-2 font-medium">{{ $t("inventory.card.col_date") }}</th>
+                <th scope="col" class="py-1 pr-2 font-medium">{{ $t("inventory.card.col_result") }}</th>
+                <th scope="col" class="py-1 pr-2 font-medium">{{ $t("inventory.card.col_by") }}</th>
+                <th scope="col" class="py-1 font-medium">{{ $t("inventory.card.col_note") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="ev in history" :key="ev.id" class="border-b last:border-0">
+                <td class="whitespace-nowrap py-1 pr-2">{{ fmtDate(ev.createdAt, "short", "datetime") }}</td>
+                <td class="py-1 pr-2">
+                  {{ $t(`inventory.status.${ev.status}`) }}
+                  <span v-if="ev.reason" class="text-muted-foreground"
+                    >({{ $t(`inventory.reason.${ev.reason}`) }})</span
+                  >
+                </td>
+                <td class="py-1 pr-2">{{ ev.user?.name ?? $t("inventory.card.deleted_user") }}</td>
+                <td class="whitespace-pre-wrap break-words py-1">{{ ev.note }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
       </div>
     </div>
   </BaseCard>

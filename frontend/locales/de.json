@@ -724,6 +724,13 @@
             "due": "Zu prüfende Artikel",
             "location": "Ort",
             "location_hint": "Inklusive aller Orte darin. Leer lassen für die ganze Sammlung.",
+            "scan_close": "Scanner schließen",
+            "scan_hint": "Scanne das Etikett des Orts mit der Kamera oder einem Handscanner, oder gib den Code ein.",
+            "scan_label": "Etikett oder Code des Orts",
+            "scan_location": "Orts-Etikett scannen",
+            "scan_not_location": "„{name}“ ist ein Artikel, kein Ort. Bitte scanne das Etikett eines Orts.",
+            "scan_selected": "Ort gewählt: {location}.",
+            "scan_submit": "Übernehmen",
             "since": "Nicht geprüft seit",
             "submit": "Starten",
             "title": "Inventur starten"

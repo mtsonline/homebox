@@ -1080,6 +1080,13 @@
             "due": "Items to check",
             "location": "Location",
             "location_hint": "Includes all locations inside it. Leave empty for the whole collection.",
+            "scan_close": "Close scanner",
+            "scan_hint": "Scan the label of the location with the camera or a handheld scanner, or type its code.",
+            "scan_label": "Location label or code",
+            "scan_location": "Scan location label",
+            "scan_not_location": "“{name}” is an item, not a location. Please scan a location label.",
+            "scan_selected": "Location selected: {location}.",
+            "scan_submit": "Use",
             "since": "Not checked since",
             "submit": "Start",
             "title": "Start an inventory"
