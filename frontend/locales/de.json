@@ -67,7 +67,11 @@
                 "latest_version": "Neuste Version",
                 "new_version_available": "Neue Version verfügbar",
                 "new_version_available_link": "Klicken Sie hier, um die Release Notes anzuzeigen"
-            }
+            },
+            "sidebar": {
+                "toggle_section": "Links zu {name} ein- oder ausblenden"
+            },
+            "skip_to_content": "Zum Hauptinhalt springen"
         },
         "collection": {
             "create_modal": {
@@ -125,6 +129,7 @@
                 "entity_name": "{type} Name",
                 "entity_photo": "{type} Foto 📷",
                 "entity_quantity": "{type} Anzahl",
+                "item_photo": "Artikelfoto 📷",
                 "item_selector_no_results_text": "Für Suche tippen…",
                 "parent_item": "Übergeordneter Artikel",
                 "product_tooltip_input_barcode": "Automatisch ausfüllen mit einem manuell bereitgestellten Barcode",
@@ -206,6 +211,7 @@
         "global": {
             "copy_text": {
                 "continue": "Fortsetzen",
+                "copy": "In die Zwischenablage kopieren",
                 "documentation": "Dokumentation",
                 "failed_to_copy": "Text konnte nicht in die Zwischenablage kopiert werden",
                 "https_required": "weil HTTPS erforderlich ist",
@@ -250,6 +256,7 @@
             },
             "page_qr_code": {
                 "page_url": "Seiten-URL",
+                "qr_alt": "QR-Code mit Link zu dieser Seite",
                 "qr_tooltip": "QR Code anzeigen"
             },
             "password_score": {
@@ -262,6 +269,7 @@
                 "download": "Herunterladen",
                 "open_new_tab": "In einem neuen Tab öffnen"
             },
+            "no_description": "Keine Beschreibung",
             "product_import": {
                 "barcode": "Produkt-Strichcode",
                 "db_source": "DB-Quelle",
@@ -322,6 +330,8 @@
                     },
                     "headers": "Kopfzeilen",
                     "page": "Seite",
+                    "pagination_bottom": "Seitennavigation (unten)",
+                    "pagination_top": "Seitennavigation (oben)",
                     "quick_actions": "Schnellaktionen und Auswahl aktivieren",
                     "rows_per_page": "Zeilen pro Seite",
                     "selected_rows": "{selected} von {total} Zeilen ausgewählt.",
@@ -345,7 +355,8 @@
         },
         "quick_menu": {
             "no_results": "Keine Ergebnisse gefunden.",
-            "shortcut_hint": "Verwenden Sie die Zifferntasten, um schnell eine Aktion auszuwählen."
+            "shortcut_hint": "Verwenden Sie die Zifferntasten, um schnell eine Aktion auszuwählen.",
+            "title": "Schnellmenü"
         },
         "search": {
             "filter": {
@@ -438,6 +449,7 @@
         "api_failure": "Backend-API-Aufruf fehlgeschlagen: "
     },
     "global": {
+        "actions": "Aktionen",
         "add": "Hinzufügen",
         "archived": "Archiviert",
         "build": "Erstellt: { build }",
@@ -452,6 +464,7 @@
         "delete_confirm": "Sind Sie sicher, dass Sie den Artikel löschen möchten? ",
         "demo_instance": "Das ist eine Demo-Instanz",
         "details": "Details",
+        "download": "Herunterladen",
         "duplicate": "Duplizieren",
         "edit": "Bearbeiten",
         "email": "E-Mail",
@@ -470,7 +483,11 @@
         "loading": "Wird geladen…",
         "location": "Lagerort",
         "locations": "Lagerorte",
+        "main_navigation": "Hauptnavigation",
         "maintenance": "Wartung",
+        "more_actions": "Weitere Aktionen",
+        "move_down": "Nach unten verschieben",
+        "move_up": "Nach oben verschieben",
         "name": "Name",
         "navigate": "Navigieren",
         "no": "Nein",
@@ -478,6 +495,7 @@
         "preview": "Vorschau",
         "quantity": "Menge",
         "read_docs": "Dokumentation lesen",
+        "remove": "Entfernen",
         "return_home": "Startbildschirm",
         "save": "Speichern",
         "search": "Suche",
@@ -558,6 +576,7 @@
         "changes_persisted_immediately": "Änderungen an Anhängen werden sofort gespeichert",
         "created_at": "Erstellt um",
         "custom_fields": "Benutzerdefinierte Felder",
+        "decrease_quantity": "Menge verringern",
         "delete_attachment_confirm": "Sind Sie sicher, dass Sie diesen Anhang löschen möchten?",
         "delete_item_confirm": "Sind Sie sicher, dass Sie diesen Artikel löschen möchten?",
         "description": "Beschreibung",
@@ -585,6 +604,7 @@
                 "select_type": "Wählen Sie einen Typ aus",
                 "title": "Anhang bearbeiten"
             },
+            "open_link": "Link in neuem Tab öffnen",
             "view_image": "Bild anzeigen"
         },
         "edit_details": "Details bearbeiten",
@@ -593,6 +613,7 @@
         "field_value": "Feldwert",
         "first": "Erste",
         "include_archive": "Archivierte Artikel einschließen",
+        "increase_quantity": "Menge erhöhen",
         "insured": "Versichert",
         "invalid_asset_id": "Ungültige Asset-ID",
         "last": "Letzte",
@@ -612,6 +633,7 @@
         "only_without_photo": "Nur Artikel ohne Foto",
         "options": "Optionen",
         "order_by": "Sortieren nach",
+        "order_direction": "Sortierrichtung",
         "pages": "Seite { page } von { totalPages }",
         "parent_item": "Übergeordneter Artikel",
         "photo": "Foto",
@@ -662,6 +684,7 @@
             "failed_save": "Speichern des Artikels ist fehlgeschlagen",
             "failed_save_no_location": "Speichern des Artikels ist fehlgeschlagen: Es wurde kein Lagerort ausgewählt",
             "failed_search_items": "Das Suchen der Artikel ist fehlgeschlagen",
+            "failed_to_load_asset": "Asset konnte nicht geladen werden",
             "failed_update_attachment": "Aktualisieren des Anhangs ist fehlgeschlagen",
             "failed_upload_attachment": "Hochladen des Anhangs ist fehlgeschlagen",
             "item_deleted": "Artikel gelöscht",
@@ -769,6 +792,7 @@
     },
     "menu": {
         "collection": "Sammlung",
+        "collection_options": "Sammlungsoptionen",
         "create_item": "Artikel / Asset",
         "create_location": "Lagerort",
         "create_tag": "Tag",
