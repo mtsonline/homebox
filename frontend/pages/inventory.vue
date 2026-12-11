@@ -85,6 +85,8 @@
   const formScanError = ref<string | null>(null);
   const formScanBusy = ref(false);
   const formScanPanelId = `${idBase}-start-scan`;
+  /** Set when the location came from a scan, to show "now press Start". */
+  const scannedLocationId = ref<string | null>(null);
 
   async function handleStartCode(raw: string) {
     if (formScanBusy.value) return;
@@ -97,10 +99,13 @@
       } else if (!entity.entityType?.isLocation) {
         formScanError.value = t("inventory.start.scan_not_location", { name: entity.name });
       } else {
+        // Only selects the location, like picking it from the list; the
+        // inventory starts with "Start" (so the due filter can still be set).
         formLocation.value = entity as unknown as EntitySummary;
+        scannedLocationId.value = entity.id;
         formScanOpen.value = false;
         signal("success");
-        announce(t("inventory.start.scan_selected", { location: entity.name }));
+        announce(t("inventory.start.scan_selected_next", { location: entity.name }));
         return;
       }
       signal("error");
@@ -456,12 +461,23 @@
       :aria-labelledby="`${idBase}-start`"
     >
       <h2 :id="`${idBase}-start`" class="text-lg font-semibold">{{ $t("inventory.start.title") }}</h2>
+      <ol class="list-inside list-decimal space-y-1 text-sm">
+        <li>{{ $t("inventory.start.step_location") }}</li>
+        <li>{{ $t("inventory.start.step_due") }}</li>
+        <li>{{ $t("inventory.start.step_start") }}</li>
+      </ol>
       <p class="text-sm text-muted-foreground">{{ $t("inventory.start.description") }}</p>
 
       <form class="flex flex-col gap-4" @submit.prevent="start">
         <div class="flex flex-col gap-2">
           <LocationSelector v-model="formLocation" :label="$t('inventory.start.location')" />
           <p class="px-1 text-xs text-muted-foreground">{{ $t("inventory.start.location_hint") }}</p>
+          <p
+            v-if="formLocation && scannedLocationId === formLocation.id"
+            class="rounded-md border-2 border-primary bg-primary/15 p-3 text-sm"
+          >
+            {{ $t("inventory.start.scan_selected_next", { location: formLocation.name }) }}
+          </p>
           <div>
             <Button
               type="button"
@@ -512,7 +528,7 @@
         </div>
 
         <div>
-          <Button type="submit">{{ $t("inventory.start.submit") }}</Button>
+          <Button type="submit" class="w-full sm:w-auto">{{ $t("inventory.start.submit") }}</Button>
         </div>
       </form>
     </section>
