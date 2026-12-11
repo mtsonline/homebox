@@ -712,6 +712,7 @@
             "here": "Du bist hier: {location}",
             "here_unknown": "Scanne das Etikett eines Orts, um festzulegen, wo du bist.",
             "not_found": "Kein Artikel und kein Ort hat diesen Code.",
+            "sound": "Piepton nach jedem Scan",
             "title": "Scannen"
         },
         "settings": {
