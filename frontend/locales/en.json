@@ -1083,6 +1083,7 @@
             "here": "You are at: {location}",
             "here_unknown": "Scan a location label to set where you are.",
             "not_found": "No item or location has this code.",
+            "sound": "Beep after each scan",
             "title": "Scan"
         },
         "settings": {
