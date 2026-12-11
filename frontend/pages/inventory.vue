@@ -12,6 +12,9 @@
   import LocationSelector from "~/components/Location/Selector.vue";
   import InventoryRetireDialog from "~/components/Inventory/RetireDialog.vue";
   import InventoryCodeScanner from "~/components/Inventory/CodeScanner.vue";
+  import InventoryScanFeedback, { type ScanFeedback } from "~/components/Inventory/ScanFeedback.vue";
+  import { Switch } from "@/components/ui/switch";
+  import { useScanFeedback, type ScanFeedbackKind } from "~/composables/use-scan-feedback";
   import MdiQrcodeScan from "~icons/mdi/qrcode-scan";
   import MdiCheck from "~icons/mdi/check";
   import MdiHelpCircleOutline from "~icons/mdi/help-circle-outline";
@@ -46,6 +49,7 @@
   const { enabled, resolve } = useInventory();
   const locationStore = useLocationStore();
   const idBase = useId();
+  const { soundEnabled, signal } = useScanFeedback();
 
   // ---------------------------------------------------------------------------
   // Setup: the run is defined by its filters, kept in the URL so it can be
@@ -95,9 +99,11 @@
       } else {
         formLocation.value = entity as unknown as EntitySummary;
         formScanOpen.value = false;
+        signal("success");
         announce(t("inventory.start.scan_selected", { location: entity.name }));
         return;
       }
+      signal("error");
       announce(formScanError.value);
     } finally {
       formScanBusy.value = false;
@@ -320,30 +326,38 @@
   // ---------------------------------------------------------------------------
   // Scanning: camera or typed/hardware scanner input
 
-  const scanError = ref<string | null>(null);
   const runScanner = ref<InstanceType<typeof InventoryCodeScanner> | null>(null);
+
+  /** Result of the last scan, shown at the top of the scan card. */
+  const feedback = ref<ScanFeedback | null>(null);
+  let feedbackId = 0;
+
+  /** Shows, announces and signals (beep/vibration) the result of a scan. */
+  function scanResult(kind: ScanFeedbackKind, title: string, detail?: string) {
+    feedback.value = { id: ++feedbackId, kind, title, detail };
+    signal(kind);
+    announce([title, detail].filter(Boolean).join(" "));
+  }
 
   async function handleCode(raw: string) {
     if (!raw.trim() || busy.value) return;
-    scanError.value = null;
     busy.value = true;
     try {
       const { entity } = await resolve(raw);
       if (!entity) {
-        scanError.value = t("inventory.scan.not_found");
-        announce(scanError.value);
+        scanResult("error", t("inventory.scan.not_found"));
         return;
       }
 
       if (entity.entityType?.isLocation) {
         hereLocation.value = { id: entity.id, name: entity.name };
         movePrompt.value = null;
-        announce(t("inventory.announce.here", { location: entity.name }));
+        scanResult("info", t("inventory.announce.here", { location: entity.name }));
         return;
       }
 
       if (results.value[entity.id]) {
-        announce(t("inventory.announce.already", { name: entity.name }));
+        scanResult("info", t("inventory.announce.already", { name: entity.name }));
         return;
       }
 
@@ -351,11 +365,15 @@
       // they show up in the done list but don't change the progress.
       const inList = items.value.some(i => i.id === entity.id);
       const out = await record(entity, { status: "found" }, { silent: true });
-      if (!out) return;
+      if (!out) {
+        scanResult("error", t("inventory.toast.record_failed", { name: entity.name }));
+        return;
+      }
       const next = current.value;
-      announce(
+      scanResult(
+        "success",
+        t("inventory.announce.scanned", { name: entity.name }),
         [
-          t("inventory.announce.scanned", { name: entity.name }),
           inList ? "" : t("inventory.announce.not_in_list"),
           next ? t("inventory.announce.current", { name: next.name }) : "",
         ]
@@ -539,6 +557,8 @@
               <span v-else class="text-muted-foreground">{{ $t("inventory.scan.here_unknown") }}</span>
             </p>
 
+            <InventoryScanFeedback :feedback="feedback" />
+
             <div
               v-if="movePrompt && hereLocation"
               class="flex flex-col gap-2 rounded-md border bg-accent p-3 text-sm text-accent-foreground"
@@ -560,22 +580,20 @@
               </div>
             </div>
 
-            <div
-              v-if="scanError"
-              class="rounded-md border border-destructive bg-destructive/10 p-3 text-sm"
-              role="alert"
-            >
-              {{ scanError }}
-            </div>
-
             <InventoryCodeScanner
               ref="runScanner"
               :label="$t('inventory.scan.code_label')"
               :submit-label="$t('inventory.scan.code_submit')"
               :hint="$t('inventory.scan.code_hint')"
               :busy="busy"
+              :signal="feedback"
               @code="handleCode"
             />
+
+            <div class="flex items-center gap-2">
+              <Switch :id="`${idBase}-sound`" v-model="soundEnabled" />
+              <Label :for="`${idBase}-sound`">{{ $t("inventory.scan.sound") }}</Label>
+            </div>
           </section>
 
           <!-- Current item -->
