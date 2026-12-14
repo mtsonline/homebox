@@ -696,6 +696,7 @@
             "code_submit": "Prüfen",
             "here": "Du bist hier: {location}",
             "here_unknown": "Scanne das Etikett eines Orts, um festzulegen, wo du bist.",
+            "not_countable": "Das ist ein Tag-Etikett, kein Artikel oder Ort.",
             "not_found": "Kein Artikel und kein Ort hat diesen Code.",
             "sound": "Piepton nach jedem Scan",
             "title": "Scannen"
