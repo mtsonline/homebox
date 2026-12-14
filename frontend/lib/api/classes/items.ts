@@ -7,6 +7,8 @@ import type {
   EntityPath,
   EntitySummary,
   EntityUpdate,
+  InventoryCheck,
+  InventoryEventOut,
   ItemAttachmentUpdate,
   MaintenanceEntry,
   MaintenanceEntryCreate,
@@ -33,6 +35,9 @@ export type ItemsQuery = {
   onlyWithPhoto?: boolean;
   q?: string;
   fields?: string[];
+  /** Never inventoried or last inventoried before this date/time (ISO). */
+  inventoryDueBefore?: string;
+  inventoryStatus?: string[];
 };
 
 export type LocationsQuery = {
@@ -108,9 +113,25 @@ export class ItemMaintenanceAPI extends BaseAPI {
   }
 }
 
+export class ItemInventoryAPI extends BaseAPI {
+  /** Inventory checks of an entity, newest first. */
+  history(id: string) {
+    return this.http.get<InventoryEventOut[]>({ url: route(`/entities/${id}/inventory`) });
+  }
+
+  /** Records a check by the current user and returns the updated entity. */
+  record(id: string, check: InventoryCheck) {
+    return this.http.post<InventoryCheck, EntityOut>({
+      url: route(`/entities/${id}/inventory`),
+      body: check,
+    });
+  }
+}
+
 export class ItemsApi extends BaseAPI {
   attachments: AttachmentsAPI;
   maintenance: ItemMaintenanceAPI;
+  inventory: ItemInventoryAPI;
   fields: FieldsAPI;
 
   constructor(http: Requests, token: string) {
@@ -118,6 +139,7 @@ export class ItemsApi extends BaseAPI {
     this.fields = new FieldsAPI(http);
     this.attachments = new AttachmentsAPI(http);
     this.maintenance = new ItemMaintenanceAPI(http);
+    this.inventory = new ItemInventoryAPI(http);
   }
 
   fullpath(id: string) {
@@ -136,6 +158,15 @@ export class ItemsApi extends BaseAPI {
 
   async get(id: string) {
     return this.http.get<EntityOut>({ url: route(`/entities/${id}`) });
+  }
+
+  /**
+   * Find the item or location carrying an external code (a pre-existing QR
+   * code, barcode or asset tag). Resolves with an error status 404 when no
+   * entity has the code.
+   */
+  lookupByExternalCode(code: string) {
+    return this.http.get<EntityOut>({ url: route("/entities/lookup", { code }) });
   }
 
   delete(id: string) {

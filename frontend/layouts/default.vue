@@ -102,7 +102,7 @@
           <SidebarContent class="flex-none overflow-visible">
             <SidebarGroup>
               <SidebarMenu>
-                <template v-for="n in nav" :key="n.id">
+                <template v-for="n in visibleNav" :key="n.id">
                   <SidebarMenuItem v-if="!n.collapsible" :key="n.id">
                     <SidebarMenuLink
                       :href="n.to"
@@ -285,6 +285,7 @@
   import MdiAccount from "~icons/mdi/account";
   import MdiCog from "~icons/mdi/cog";
   import MdiWrench from "~icons/mdi/wrench";
+  import MdiClipboardCheckOutline from "~icons/mdi/clipboard-check-outline";
   import MdiPlus from "~icons/mdi/plus";
   import MdiLogout from "~icons/mdi/logout";
   import MdiFileDocumentMultiple from "~icons/mdi/file-document-multiple";
@@ -412,12 +413,16 @@
   const route = useRoute();
   const router = useRouter();
 
+  const { enabled: inventoryEnabled } = useInventory();
+
   const nav: {
     icon: Component;
     active: ComputedRef<boolean>;
     id: number;
     name: ComputedRef<string>;
     to: string;
+    /** Hidden while false (opt-in collection features). */
+    visible?: ComputedRef<boolean>;
     collapsible?: {
       active: ComputedRef<boolean>;
       id: number;
@@ -466,6 +471,14 @@
       active: computed(() => route.path === "/maintenance"),
       name: computed(() => t("menu.maintenance")),
       to: "/maintenance",
+    },
+    {
+      icon: MdiClipboardCheckOutline,
+      id: 9,
+      active: computed(() => route.path === "/inventory"),
+      name: computed(() => t("menu.inventory")),
+      to: "/inventory",
+      visible: inventoryEnabled,
     },
     {
       icon: MdiAccount,
@@ -536,16 +549,18 @@
     },
   ];
 
-  const quickMenuActions = reactive([
+  const visibleNav = computed(() => nav.filter(n => n.visible?.value !== false));
+
+  const quickMenuActions = computed(() => [
     ...dropdown.map(v => ({
-      text: computed(() => v.name.value),
+      text: v.name.value,
       dialogId: v.dialogId,
       shortcut: v.shortcut.split("+")[1] as string,
       id: v.id,
       type: "create" as const,
     })),
-    ...nav.map(v => ({
-      text: computed(() => v.name.value),
+    ...visibleNav.value.map(v => ({
+      text: v.name.value,
       href: v.to,
       type: "navigate" as const,
     })),

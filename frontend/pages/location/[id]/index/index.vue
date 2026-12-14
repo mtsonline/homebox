@@ -34,6 +34,8 @@
   import ItemImageDialog from "~/components/Item/ImageDialog.vue";
   import LocationCard from "~/components/Location/Card.vue";
   import TagChip from "~/components/Tag/Chip.vue";
+  import MdiClipboardCheckOutline from "~icons/mdi/clipboard-check-outline";
+  import ExternalCodeDetailValue from "~/components/ExternalCode/DetailValue.vue";
 
   definePageMeta({
     middleware: ["auth"],
@@ -46,10 +48,12 @@
   const route = useRoute();
   const api = useUserApi();
   const preferences = useViewPreferences();
+  const { enabled: externalCodesEnabled } = useExternalCodes();
+  const { enabled: inventoryEnabled } = useInventory();
 
   const locationId = computed<string>(() => route.params.id as string);
 
-  const { data: location } = useAsyncData(locationId.value, async () => {
+  const { data: location, refresh } = useAsyncData(locationId.value, async () => {
     const { data, error } = await api.items.getLocation(locationId.value);
     if (error) {
       toast.error(t("locations.toast.failed_load_location"));
@@ -186,11 +190,19 @@
       }),
     ];
 
-    if (!preferences.value.showEmpty) {
-      return filterZeroValues(ret);
+    const details = preferences.value.showEmpty ? ret : filterZeroValues(ret);
+
+    // External code: shown (even when empty) whenever the collection uses
+    // them, so a code can be scanned onto the location right here.
+    if (externalCodesEnabled.value) {
+      details.unshift({
+        name: "external_code.label",
+        text: location.value.externalCode,
+        slot: "external_code",
+      });
     }
 
-    return ret;
+    return details;
   });
 
   const { data: items, refresh: refreshItemList } = useAsyncData(
@@ -285,6 +297,18 @@
             <div class="ml-auto mt-2 flex flex-wrap items-center justify-between gap-2">
               <LabelTemplatePrintButton :id="location.id" type="location" variant="outline" />
               <PageQRCode />
+              <Button
+                v-if="inventoryEnabled"
+                as-child
+                variant="outline"
+                class="w-9 md:w-auto"
+                :aria-label="$t('inventory.start_here')"
+              >
+                <NuxtLink :to="{ path: '/inventory', query: { prefill: location.id } }">
+                  <MdiClipboardCheckOutline aria-hidden="true" />
+                  <span class="hidden md:inline">{{ $t("inventory.start_here") }}</span>
+                </NuxtLink>
+              </Button>
               <Button class="w-9 md:w-auto" :aria-label="$t('components.location.create_item')" @click="openCreateItem">
                 <MdiPlus name="mdi-plus" />
                 <span class="hidden md:inline">
@@ -318,7 +342,16 @@
       <!-- Details (notes, custom fields) -->
       <BaseCard v-if="locationDetails.length > 0" class="mt-4">
         <template #title> {{ $t("global.details") }} </template>
-        <DetailsSection :details="locationDetails" />
+        <DetailsSection :details="locationDetails">
+          <template #external_code>
+            <ExternalCodeDetailValue
+              :code="location.externalCode"
+              :entity-id="location.id"
+              :entity-name="location.name"
+              @updated="refresh()"
+            />
+          </template>
+        </DetailsSection>
       </BaseCard>
 
       <!-- Attachments (non-photo) -->

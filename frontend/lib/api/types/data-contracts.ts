@@ -54,6 +54,21 @@ export enum LabelmakerBarcodeFormat {
   BarcodeUPCA = "upca",
 }
 
+export enum InventoryeventStatus {
+  StatusFound = "found",
+  StatusMissing = "missing",
+  StatusRetired = "retired",
+}
+
+export enum InventoryeventReason {
+  ReasonSold = "sold",
+  ReasonDisposed = "disposed",
+  ReasonLost = "lost",
+  ReasonBroken = "broken",
+  ReasonDonated = "donated",
+  ReasonOther = "other",
+}
+
 export enum ExportStatus {
   DefaultStatus = "pending",
   StatusPending = "pending",
@@ -73,6 +88,12 @@ export enum EntityfieldType {
   TypeNumber = "number",
   TypeBoolean = "boolean",
   TypeTime = "time",
+}
+
+export enum EntityInventoryStatus {
+  InventoryStatusFound = "found",
+  InventoryStatusMissing = "missing",
+  InventoryStatusRetired = "retired",
 }
 
 export enum AuthrolesRole {
@@ -214,12 +235,20 @@ export interface EntEntity {
    * The values are being populated by the EntityQuery when eager-loading is set.
    */
   edges: EntEntityEdges;
+  /** ExternalCode holds the value of the "external_code" field. */
+  external_code: string;
   /** ID of the ent. */
   id: string;
   /** ImportRef holds the value of the "import_ref" field. */
   import_ref: string;
   /** Insured holds the value of the "insured" field. */
   insured: boolean;
+  /** InventoryStatus holds the value of the "inventory_status" field. */
+  inventory_status: EntityInventoryStatus;
+  /** LastInventoriedAt holds the value of the "last_inventoried_at" field. */
+  last_inventoried_at: string;
+  /** LastInventoriedByID holds the value of the "last_inventoried_by_id" field. */
+  last_inventoried_by_id: string;
   /** LifetimeWarranty holds the value of the "lifetime_warranty" field. */
   lifetime_warranty: boolean;
   /** Manufacturer holds the value of the "manufacturer" field. */
@@ -271,6 +300,10 @@ export interface EntEntityEdges {
   fields: EntEntityField[];
   /** Group holds the value of the group edge. */
   group: EntGroup;
+  /** InventoryEvents holds the value of the inventory_events edge. */
+  inventory_events: EntInventoryEvent[];
+  /** LastInventoriedBy holds the value of the last_inventoried_by edge. */
+  last_inventoried_by: EntUser;
   /** Location holds the value of the location edge. */
   location: EntEntity;
   /** LocationEntities holds the value of the location_entities edge. */
@@ -443,8 +476,12 @@ export interface EntGroup {
    * The values are being populated by the GroupQuery when eager-loading is set.
    */
   edges: EntGroupEdges;
+  /** ExternalCodesEnabled holds the value of the "external_codes_enabled" field. */
+  external_codes_enabled: boolean;
   /** ID of the ent. */
   id: string;
+  /** InventoryEnabled holds the value of the "inventory_enabled" field. */
+  inventory_enabled: boolean;
   /** Name holds the value of the "name" field. */
   name: string;
   /** UpdatedAt holds the value of the "updated_at" field. */
@@ -497,6 +534,37 @@ export interface EntGroupInvitationToken {
 export interface EntGroupInvitationTokenEdges {
   /** Group holds the value of the group edge. */
   group: EntGroup;
+}
+
+export interface EntInventoryEvent {
+  /** CreatedAt holds the value of the "created_at" field. */
+  created_at: string;
+  /**
+   * Edges holds the relations/edges for other nodes in the graph.
+   * The values are being populated by the InventoryEventQuery when eager-loading is set.
+   */
+  edges: EntInventoryEventEdges;
+  /** EntityID holds the value of the "entity_id" field. */
+  entity_id: string;
+  /** ID of the ent. */
+  id: string;
+  /** Note holds the value of the "note" field. */
+  note: string;
+  /** Reason holds the value of the "reason" field. */
+  reason: InventoryeventReason;
+  /** Status holds the value of the "status" field. */
+  status: InventoryeventStatus;
+  /** UpdatedAt holds the value of the "updated_at" field. */
+  updated_at: string;
+  /** UserID holds the value of the "user_id" field. */
+  user_id: string;
+}
+
+export interface EntInventoryEventEdges {
+  /** Entity holds the value of the entity edge. */
+  entity: EntEntity;
+  /** User holds the value of the user edge. */
+  user: EntUser;
 }
 
 export interface EntLabelTemplate {
@@ -901,6 +969,12 @@ export interface EntityCreate {
   /** @maxLength 1000 */
   description: string;
   entityTypeId?: string | null;
+  /**
+   * ExternalCode is a pre-existing third-party code (QR code, barcode,
+   * asset tag). Unique within the group; empty means none.
+   * @maxLength 255
+   */
+  externalCode?: string | null;
   /** Only needed when ParentID is another item and this lives elsewhere (#1688). */
   locationId?: string | null;
   /** @maxLength 255 */
@@ -949,12 +1023,22 @@ export interface EntityOut {
   createdAt: Date | string;
   description: string;
   entityType?: EntityTypeSummary | null;
+  /** ExternalCode is empty when the entity has none. */
+  externalCode: string;
   fields: EntityFieldData[];
   id: string;
   imageId?: string | null;
   insured: boolean;
+  inventoryStatus?: string | null;
   /** Container-specific (populated when querying locations) */
   itemCount: number;
+  /** Latest inventory check; both nil when never inventoried. */
+  lastInventoriedAt?: string | null;
+  /**
+   * LastInventoriedBy is who did the latest inventory check; nil when
+   * never inventoried or that user was deleted.
+   */
+  lastInventoriedBy?: InventoryUser | null;
   /** Warranty */
   lifetimeWarranty: boolean;
   /**
@@ -998,6 +1082,11 @@ export interface EntityOut {
 
 export interface EntityPatch {
   entityTypeId?: string | null;
+  /**
+   * ExternalCode is optional. Omitted or null leaves it unchanged and
+   * "" removes it.
+   */
+  externalCode?: string | null;
   id: string;
   locationId?: string | null;
   parentId?: string | null;
@@ -1018,11 +1107,16 @@ export interface EntitySummary {
   createdAt: Date | string;
   description: string;
   entityType?: EntityTypeSummary | null;
+  /** ExternalCode is empty when the entity has none. */
+  externalCode: string;
   id: string;
   imageId?: string | null;
   insured: boolean;
+  inventoryStatus?: string | null;
   /** Container-specific (populated when querying locations) */
   itemCount: number;
+  /** Latest inventory check; both nil when never inventoried. */
+  lastInventoriedAt?: string | null;
   /**
    * Location is set only when this entity has its own location, i.e. it is
    * stored somewhere other than its parent item. Unlike EntityOut.Location
@@ -1180,6 +1274,11 @@ export interface EntityUpdate {
   /** @maxLength 1000 */
   description: string;
   entityTypeId?: string | null;
+  /**
+   * ExternalCode is optional. Omitted or null keeps the current code and
+   * "" removes it, so clients that predate the field don't wipe it.
+   */
+  externalCode?: string | null;
   fields: EntityFieldData[];
   id: string;
   insured: boolean;
@@ -1280,7 +1379,14 @@ export interface FederatedCredentialOut {
 export interface Group {
   createdAt: Date | string;
   currency: string;
+  /**
+   * ExternalCodesEnabled shows the external code UI (field, scanner
+   * lookup) for this group.
+   */
+  externalCodesEnabled: boolean;
   id: string;
+  /** InventoryEnabled shows the inventory (stocktake) UI for this group. */
+  inventoryEnabled: boolean;
   name: string;
   updatedAt: Date | string;
 }
@@ -1303,6 +1409,45 @@ export interface GroupStatistics {
 
 export interface GroupUpdate {
   currency: string;
+  /**
+   * ExternalCodesEnabled is optional; omitted/null keeps the current
+   * setting so older clients don't switch it off.
+   */
+  externalCodesEnabled?: boolean | null;
+  /** InventoryEnabled is optional; omitted/null keeps the current setting. */
+  inventoryEnabled?: boolean | null;
+  name: string;
+}
+
+export interface InventoryCheck {
+  /** @maxLength 1000 */
+  note?: string | null;
+  /** Reason is required for status retired and must be empty otherwise. */
+  reason?: "sold" | "disposed" | "lost" | "broken" | "donated" | "other" | null;
+  /**
+   * Sale details, used only for status retired with reason sold.
+   * SoldDate defaults to today (server time) when omitted.
+   */
+  soldDate?: string | null;
+  /** @min 0 */
+  soldPrice?: number | null;
+  /** @maxLength 255 */
+  soldTo?: string | null;
+  /** Status is found, missing or retired. */
+  status: "found" | "missing" | "retired";
+}
+
+export interface InventoryEventOut {
+  createdAt: Date | string;
+  id: string;
+  note: string;
+  reason?: string | null;
+  status: string;
+  user?: InventoryUser | null;
+}
+
+export interface InventoryUser {
+  id: string;
   name: string;
 }
 
@@ -1690,6 +1835,11 @@ export interface EntityTemplateCreateItemRequest {
    * precedence; when empty the repository falls back to the group's default.
    */
   entityTypeId: string;
+  /**
+   * ExternalCode is an optional pre-existing third-party code for the new entity.
+   * @maxLength 255
+   */
+  externalCode?: string | null;
   locationId?: string | null;
   /**
    * @minLength 1
