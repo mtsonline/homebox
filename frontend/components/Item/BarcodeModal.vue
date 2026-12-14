@@ -192,6 +192,7 @@
         params: {
           baseType: "item",
           product: p,
+          barcode: barcode.value.trim(),
         },
       });
     }

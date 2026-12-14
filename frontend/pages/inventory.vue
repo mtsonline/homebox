@@ -93,8 +93,10 @@
     formScanBusy.value = true;
     formScanError.value = null;
     try {
-      const { entity } = await resolve(raw);
-      if (!entity) {
+      const { target, entity } = await resolve(raw);
+      if (target.kind === "not_countable") {
+        formScanError.value = t("inventory.scan.not_countable");
+      } else if (!entity) {
         formScanError.value = t("inventory.scan.not_found");
       } else if (!entity.entityType?.isLocation) {
         formScanError.value = t("inventory.start.scan_not_location", { name: entity.name });
@@ -348,7 +350,11 @@
     if (!raw.trim() || busy.value) return;
     busy.value = true;
     try {
-      const { entity } = await resolve(raw);
+      const { target, entity } = await resolve(raw);
+      if (target.kind === "not_countable") {
+        scanResult("error", t("inventory.scan.not_countable"));
+        return;
+      }
       if (!entity) {
         scanResult("error", t("inventory.scan.not_found"));
         return;
