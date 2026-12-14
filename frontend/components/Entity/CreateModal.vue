@@ -183,7 +183,7 @@
         "
         :max-length="1000"
       />
-      <ExternalCodeField v-if="externalCodesEnabled" v-model="form.externalCode" />
+      <ExternalCodeField v-if="externalCodesEnabled" v-model="form.externalCode" :suggestion="productBarcode" />
       <TagSelector v-model="form.tags" :tags="tags ?? []" />
       <PhotoUploader
         :label="
@@ -284,6 +284,8 @@
 
   const api = useUserApi();
   const { enabled: externalCodesEnabled } = useExternalCodes();
+  /** Barcode of an imported product, offered as external code with one click. */
+  const productBarcode = ref("");
 
   const locationsStore = useLocationStore();
   const locations = computed(() => locationsStore.allLocations);
@@ -621,6 +623,9 @@
         form.externalCode = params.externalCode;
       }
 
+      // Opened from the product import: offer its barcode as external code.
+      productBarcode.value = params.baseType === "item" && params.product ? (params.barcode ?? "") : "";
+
       const locId = locationId.value ? locationId.value : parentItemLocationId;
 
       if (locId) {
@@ -779,6 +784,7 @@
     form.manufacturer = "";
     form.modelNumber = "";
     form.externalCode = "";
+    productBarcode.value = "";
     form.photos = [];
     form.tags = [];
     selectedTemplate.value = null;

@@ -444,13 +444,16 @@
             "replace": "Externen Code per Scan ersetzen"
         },
         "field": {
+            "barcode_used": "Barcode {code} als externer Code eingetragen",
             "camera_preview": "Kameravorschau",
             "conflict": "Dieser Code ist bereits zugeordnet zu",
             "help": "Optional. Ein vorhandener QR-Code, Barcode oder Inventaraufkleber an diesem Objekt. Eintippen, mit einem Handscanner einlesen oder mit der Kamera scannen.",
             "scan": "Code mit der Kamera scannen",
             "scanned": "Code gescannt: {code}",
-            "stop_scan": "Scannen beenden"
+            "stop_scan": "Scannen beenden",
+            "use_barcode": "Barcode {code} übernehmen"
         },
+        "homebox_link_not_allowed": "Das ist ein Homebox-Link (Etikett eines Artikels, Orts, Tags oder einer Asset-ID). Beim Scannen öffnet er immer diese Seite und kann deshalb kein externer Code sein.",
         "label": "Externer Code",
         "scanner": {
             "assign": "Code zuweisen",
