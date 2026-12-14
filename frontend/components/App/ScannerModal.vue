@@ -274,8 +274,9 @@
   /** Path of a Homebox label (item/location/asset URL), or null for anything else. */
   function homeboxPath(text: string): string | null {
     try {
-      const url = new URL(text);
-      if (!url.pathname.startsWith("/")) return null;
+      // Accepts protocol-less payloads ("example.com/item/…") like the default scanner.
+      const url = parseScanResult(text);
+      if (!url || !url.pathname.startsWith("/")) return null;
       const sanitizedPath = url.pathname.replace(/[^a-zA-Z0-9-_/]/g, "");
       const ownOrigin = typeof window !== "undefined" && url.origin === window.location.origin;
       if (ownOrigin || /^\/(item|location|assets|a)\//.test(sanitizedPath)) {
@@ -298,8 +299,8 @@
   /** Scanner behaviour when external codes are off (unchanged from before). */
   function handleResultDefault(result: Result) {
     try {
-      const url = new URL(result.getText());
-      if (!url.pathname.startsWith("/")) {
+      const url = parseScanResult(result.getText());
+      if (!url || !url.pathname.startsWith("/")) {
         throw new Error(t("scanner.invalid_url"));
       }
       const sanitizedPath = url.pathname.replace(/[^a-zA-Z0-9-_/]/g, "");

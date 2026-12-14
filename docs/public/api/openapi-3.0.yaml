@@ -183,6 +183,14 @@ paths:
             type: array
             items:
               type: string
+        - description: parent item IDs; matches direct children wherever they are stored
+          name: parentItemIds
+          in: query
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
         - description: entity type IDs; when provided this filter takes precedence over
             isLocation
           name: entityTypeIds
@@ -2755,6 +2763,10 @@ components:
         notes:
           description: Notes holds the value of the "notes" field.
           type: string
+        notify_warranty_expiration:
+          description: NotifyWarrantyExpiration holds the value of the
+            "notify_warranty_expiration" field.
+          type: boolean
         purchase_date:
           description: PurchaseDate holds the value of the "purchase_date" field.
           type: string
@@ -4120,8 +4132,9 @@ components:
         notes:
           description: Extras
           type: string
+        notifyWarrantyExpiration:
+          type: boolean
         parent:
-          description: Edges
           allOf:
             - $ref: "#/components/schemas/repo.EntitySummary"
           x-omitempty: true
@@ -4253,6 +4266,18 @@ components:
         lastInventoriedAt:
           description: Latest inventory check; both nil when never inventoried.
           type: string
+          x-omitempty: true
+          nullable: true
+        location:
+          description: >-
+            Location is set only when this entity has its own location, i.e. it
+            is
+
+            stored somewhere other than its parent item. Unlike EntityOut.Location
+
+            it is not resolved, which would cost an ancestor walk per row.
+          allOf:
+            - $ref: "#/components/schemas/repo.EntitySummary"
           x-omitempty: true
           nullable: true
         name:
@@ -4574,6 +4599,8 @@ components:
         notes:
           description: Extras
           type: string
+        notifyWarrantyExpiration:
+          type: boolean
         parentId:
           type: string
           x-omitempty: true

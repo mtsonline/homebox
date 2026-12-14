@@ -1,9 +1,12 @@
 <template>
   <div id="app">
     <!-- Bypass the sidebar and header (WCAG 2.4.1); visible only when focused. -->
+    <!-- Handled in script: with the <base href> used for sub-path serving, a plain
+         "#main-content" link would load the start page instead. -->
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"
+      @click.prevent="skipToContent"
     >
       {{ $t("components.app.skip_to_content") }}
     </a>
@@ -232,7 +235,7 @@
                 </Button>
               </div>
               <div>
-                <Button size="icon" :aria-label="$t('menu.scanner')" @click="openScanner">
+                <Button size="icon" :aria-label="$t('menu.scanner')" @click="openDialog(DialogID.Scanner)">
                   <MdiQrcodeScan aria-hidden="true" />
                 </Button>
               </div>
@@ -317,7 +320,6 @@
   import { useDialog } from "~/components/ui/dialog-provider";
   import { Input } from "~/components/ui/input";
   import { Button } from "~/components/ui/button";
-  import { toast } from "@/components/ui/sonner";
   import { DialogID, type NoParamDialogIDs } from "~/components/ui/dialog-provider/utils";
   import ModalConfirm from "~/components/ModalConfirm.vue";
   import OutdatedModal from "~/components/App/OutdatedModal.vue";
@@ -336,6 +338,11 @@
   import CollectionJoinModal from "~/components/Collection/JoinModal.vue";
   import CollectionInviteCreateModal from "~/components/Collection/InviteCreateModal.vue";
 
+  function skipToContent() {
+    const main = document.getElementById("main-content");
+    main?.focus();
+    main?.scrollIntoView();
+  }
   const { t, locale } = useI18n();
   const username = computed(() => authCtx.user?.name || "User");
 
@@ -369,23 +376,6 @@
       if (document.activeElement && "blur" in document.activeElement) {
         (document.activeElement as HTMLElement).blur();
       }
-    }
-  };
-
-  const openScanner = () => {
-    // request permission
-    if (navigator.mediaDevices) {
-      navigator.mediaDevices
-        .getUserMedia({ video: true })
-        .then(() => {
-          openDialog(DialogID.Scanner);
-        })
-        .catch(err => {
-          console.error(err);
-          toast.error(t("scanner.permission_denied"));
-        });
-    } else {
-      toast.error(t("scanner.unsupported"));
     }
   };
 

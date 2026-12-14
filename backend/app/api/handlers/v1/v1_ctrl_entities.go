@@ -54,6 +54,7 @@ func startEntityCtrlSpan(ctx context.Context, name string, attrs ...attribute.Ke
 //	@Param		tags				query		[]string	false	"tags Ids"	collectionFormat(multi)
 //	@Param		matchAllTags		query		bool		false	"require all selected tags to match (AND) instead of any (OR)"
 //	@Param		parentIds			query		[]string	false	"parent Ids"																	collectionFormat(multi)
+//	@Param		parentItemIds		query		[]string	false	"parent item IDs; matches direct children wherever they are stored"				collectionFormat(multi)
 //	@Param		entityTypeIds		query		[]string	false	"entity type IDs; when provided this filter takes precedence over isLocation"	collectionFormat(multi)
 //	@Param		inventoryDueBefore	query		string		false	"only entities never inventoried or last inventoried before this date (YYYY-MM-DD) or time (RFC 3339)"
 //	@Param		inventoryStatus		query		[]string	false	"only entities whose latest inventory result is one of these: found, missing, retired"	collectionFormat(multi)
@@ -84,6 +85,7 @@ func (ctrl *V1Controller) HandleEntitiesGetAll() errchain.HandlerFunc {
 			PageSize:         queryIntOrNegativeOne(params.Get("pageSize")),
 			Search:           params.Get("q"),
 			ParentIDs:        queryUUIDList(params, "parentIds"),
+			ParentItemIDs:    queryUUIDList(params, "parentItemIds"),
 			EntityTypeIDs:    queryUUIDList(params, "entityTypeIds"),
 			TagIDs:           queryUUIDList(params, "tags"),
 			NegateTags:       queryBool(params.Get("negateTags")),

@@ -1,6 +1,7 @@
 import { computed } from "vue";
 import type { EntityOut, EntitySummary, InventoryCheck, TreeItem } from "~~/lib/api/types/data-contracts";
 import { normalizeExternalCode, useExternalCodes } from "./use-external-codes";
+import { parseScanResult } from "./utils";
 
 export type InventoryStatus = "found" | "missing" | "retired";
 export type InventoryReason = NonNullable<InventoryCheck["reason"]>;
@@ -81,18 +82,18 @@ export type ScannedTarget =
 export function parseScannedCode(raw: string, externalCodesEnabled: boolean): ScannedTarget {
   const code = normalizeExternalCode(raw);
 
-  try {
-    const url = new URL(code);
+  // Full or protocol-less URL ("example.com/item/…"), like the main scanner.
+  // The path may carry a sub-path prefix ("/homebox/item/…").
+  const url = parseScanResult(code);
+  if (url) {
     const path = url.pathname.replace(/[^a-zA-Z0-9-_/]/g, "");
-    const entity = /^\/(?:item|location)\/([0-9a-fA-F-]{36})(?:\/|$)/.exec(path);
+    const entity = /\/(?:item|location)\/([0-9a-fA-F-]{36})\/?$/.exec(path);
     if (entity) return { kind: "entity", id: entity[1]!.toLowerCase() };
-    const asset = /^\/(?:a|assets)\/([0-9-]+)(?:\/|$)/.exec(path);
+    const asset = /\/(?:a|assets)\/(\d+-\d+)\/?$/.exec(path);
     if (asset) return { kind: "asset", assetId: asset[1]! };
-  } catch {
-    // not a URL
   }
 
-  const assetId = /^#?(\d{3}-\d{3})$/.exec(code);
+  const assetId = /^#?(\d+-\d+)$/.exec(code);
   if (assetId) return { kind: "asset", assetId: assetId[1]! };
 
   if (externalCodesEnabled && code) return { kind: "external", code };
@@ -118,7 +119,14 @@ export function useInventory() {
     switch (target.kind) {
       case "entity": {
         const res = await api.items.get(target.id);
-        return { target, entity: res.error ? null : (res.data ?? null) };
+        if (!res.error && res.data) return { target, entity: res.data };
+        // Another system's label can look like a Homebox URL; try it as an
+        // external code before giving up.
+        if (externalCodes.enabled.value) {
+          const ext = await externalCodes.lookup(normalizeExternalCode(raw));
+          if (ext.status === "found") return { target, entity: ext.entity };
+        }
+        return { target, entity: null };
       }
       case "asset": {
         const res = await api.assets.get(target.assetId);

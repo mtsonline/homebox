@@ -29,6 +29,7 @@
   import BaseCard from "@/components/Base/Card.vue";
   import { Card } from "~/components/ui/card";
   import DropZone from "~/components/global/DropZone.vue";
+  import PasteImageButton from "~/components/Form/PasteImageButton.vue";
   import EntitySelector from "~/components/Entity/Selector.vue";
   import { useEntityTypeStore } from "~/stores/entityTypes";
 
@@ -205,6 +206,14 @@
 
   const dropPhoto = (files: File[] | null) => uploadAttachment(files, AttachmentTypes.Photo);
   const dropAttachment = (files: File[] | null) => uploadAttachment(files, AttachmentTypes.Attachment);
+
+  async function pastePhotos(files: File[]) {
+    for (const file of files) {
+      await uploadAttachment([file], AttachmentTypes.Photo);
+    }
+  }
+
+  usePasteImage(pastePhotos);
 
   async function uploadAttachment(files: File[] | null, type: AttachmentTypes | null) {
     if (!files || files.length === 0 || !files[0]) {
@@ -499,14 +508,16 @@
               <DropZone @drop="dropPhoto"> {{ $t("items.photos") }} </DropZone>
               <DropZone @drop="dropAttachment"> {{ $t("items.attachments") }} </DropZone>
             </div>
-            <button
-              v-else
-              class="grid h-24 w-full place-content-center border-2 border-dashed border-primary"
-              @click="clickUpload"
-            >
-              <input ref="refAttachmentInput" hidden type="file" @change="uploadImage" />
-              <p>{{ $t("items.drag_and_drop") }}</p>
-            </button>
+            <div v-else class="flex flex-col items-center gap-2">
+              <button
+                class="grid h-24 w-full place-content-center border-2 border-dashed border-primary"
+                @click="clickUpload"
+              >
+                <input ref="refAttachmentInput" hidden type="file" @change="uploadImage" />
+                <p>{{ $t("items.drag_and_drop_or_paste") }}</p>
+              </button>
+              <PasteImageButton @paste="pastePhotos" />
+            </div>
           </div>
 
           <div class="border-t p-4">

@@ -588,7 +588,7 @@ func TestImportRejectsForeignKeyOutsideArchive(t *testing.T) {
 
 // TestExportTablesCoverAllForeignKeys guards against schema drift: every FK
 // column the destination database has on an exported table must be handled
-// by the tableSpec (group/user/fk/defer). A FK column the spec does not know
+// by the tableSpec (group/user/fk/defer/null). A FK column the spec does not know
 // about would otherwise be inserted verbatim from the archive — which is
 // exactly what rejectUnmappedFKColumns refuses at import time, so this test
 // makes a legitimate export carrying such a column fail here first.
@@ -613,6 +613,9 @@ func TestExportTablesCoverAllForeignKeys(t *testing.T) {
 		for c := range spec.deferCols {
 			known[c] = struct{}{}
 		}
+		for _, c := range spec.nullCols {
+			known[c] = struct{}{}
+		}
 		for col := range dbFKs {
 			_, ok := known[col]
 			assert.True(t, ok, "table %s: FK column %q is not covered by exportTables", spec.name, col)
@@ -631,4 +634,54 @@ func TestRejectUnmappedFKColumns(t *testing.T) {
 	err := rejectUnmappedFKColumns(map[string]any{"b_fk": uuid.NewString()}, "t", dbFKs, known)
 	require.Error(t, err)
 	assert.ErrorContains(t, err, `"b_fk"`)
+}
+
+// TestExportOmitsNotifierURLs guards against cross-user credential disclosure:
+// any group member can create and download an export, but notifier URLs carry
+// each member's third-party credentials and are otherwise only visible to their
+// owner. The archive must not contain them.
+func TestExportOmitsNotifierURLs(t *testing.T) {
+	ctx := context.Background()
+
+	g, err := tRepos.Groups.GroupCreate(ctx, "export-notifier-"+fk.Str(4), uuid.Nil)
+	require.NoError(t, err)
+
+	const secretURL = "smtp://user:s3cret-pass@mail.example:25/?fromAddress=a@example.com&toAddresses=b@example.com"
+	_, err = tRepos.Notifiers.Create(ctx, g.ID, tUser.ID, repo.NotifierCreate{
+		Name:     "mail",
+		URL:      secretURL,
+		IsActive: true,
+	})
+	require.NoError(t, err)
+
+	expRow, err := tRepos.Exports.Create(ctx, g.ID)
+	require.NoError(t, err)
+	artifactPath, _, err := tSvc.Exports.buildArtifact(ctx, expRow.ID, g.ID)
+	require.NoError(t, err)
+
+	att := tSvc.Exports.repos.Attachments
+	bk, err := blob.OpenBucket(ctx, att.GetConnString())
+	require.NoError(t, err)
+	defer func() { _ = bk.Close() }()
+	raw, err := bk.ReadAll(ctx, att.GetFullPath(artifactPath))
+	require.NoError(t, err)
+
+	assert.NotContains(t, string(raw), "s3cret-pass", "raw archive must not contain notifier credentials")
+
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	require.NoError(t, err)
+	found := false
+	for _, f := range zr.File {
+		if f.Name != "notifiers.json" {
+			continue
+		}
+		found = true
+		rc, err := f.Open()
+		require.NoError(t, err)
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		require.NoError(t, err)
+		assert.JSONEq(t, "[]", string(data))
+	}
+	assert.True(t, found, "notifiers.json should still be present so the archive layout is unchanged")
 }

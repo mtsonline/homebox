@@ -14,6 +14,12 @@ describe("parseScannedCode", () => {
     expect(parseScannedCode("https://hb.example/assets/000-123", false)).toEqual({ kind: "asset", assetId: "000-123" });
   });
 
+  test("protocol-less labels and sub-path installs", () => {
+    expect(parseScannedCode(`hb.example/item/${ID}`, false)).toEqual({ kind: "entity", id: ID });
+    expect(parseScannedCode(`https://hb.example/homebox/location/${ID}`, false)).toEqual({ kind: "entity", id: ID });
+    expect(parseScannedCode("hb.example/homebox/a/000-123", false)).toEqual({ kind: "asset", assetId: "000-123" });
+  });
+
   test("typed asset IDs, with scanner suffix", () => {
     expect(parseScannedCode("000-042\r\n", false)).toEqual({ kind: "asset", assetId: "000-042" });
     expect(parseScannedCode("#000-042", false)).toEqual({ kind: "asset", assetId: "000-042" });
