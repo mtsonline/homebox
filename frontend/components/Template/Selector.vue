@@ -1,19 +1,29 @@
 <template>
   <!-- Compact mode: icon button only -->
+  <!-- The tooltip sits on the button itself, so it also shows on keyboard focus. -->
   <Popover v-if="compact" v-model:open="open">
-    <PopoverTrigger as-child>
-      <Button
-        :id="id"
-        variant="outline"
-        size="icon"
-        role="combobox"
-        :aria-expanded="open"
-        :aria-label="$t('components.template.apply_template')"
-        :class="value ? 'border-primary text-primary' : ''"
-      >
-        <MdiFileDocumentOutline class="size-5" />
-      </Button>
-    </PopoverTrigger>
+    <TooltipProvider :delay-duration="0">
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <PopoverTrigger as-child>
+            <Button
+              :id="id"
+              variant="outline"
+              size="icon"
+              role="combobox"
+              :aria-expanded="open"
+              :aria-label="$t('components.template.apply_template')"
+              :class="value ? 'border-primary text-primary' : ''"
+            >
+              <MdiFileDocumentOutline class="size-5" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{{ $t("components.template.apply_template") }}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
     <PopoverContent class="w-72 p-0" align="end">
       <Command :ignore-filter="true">
         <CommandInput
@@ -117,6 +127,7 @@
   } from "~/components/ui/command";
   import { Label } from "~/components/ui/label";
   import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover";
+  import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
   import { cn } from "~/lib/utils";
   import type { EntityTemplateSummary } from "~~/lib/api/types/data-contracts";
   import MdiFileDocumentOutline from "~icons/mdi/file-document-outline";
