@@ -2226,6 +2226,14 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      ifParentId:
+        description: |-
+          IfParentID makes the check conditional on where the entity is
+          stored: it is only recorded while the entity is still directly in
+          this location or container. Otherwise the request fails with 409.
+        type: string
+        x-nullable: true
+        x-omitempty: true
       note:
         maxLength: 1000
         type: string
@@ -3800,10 +3808,10 @@ paths:
           schema:
             $ref: '#/definitions/repo.EntityOut'
         "409":
-          description: ifLatestCheck was given and the entity was checked again in
-            the meantime
+          description: ifLatestCheck or ifParentId was given and the entity was checked
+            or moved in the meantime
           schema:
-            type: string
+            $ref: '#/definitions/validate.ErrorResponse'
       security:
       - Bearer: []
       summary: Record an inventory check

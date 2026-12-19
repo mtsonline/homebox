@@ -1061,9 +1061,9 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "ifLatestCheck was given and the entity was checked again in the meantime",
+                        "description": "ifLatestCheck or ifParentId was given and the entity was checked or moved in the meantime",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/validate.ErrorResponse"
                         }
                     }
                 }
@@ -7012,6 +7012,12 @@ const docTemplate = `{
             "properties": {
                 "ifLatestCheck": {
                     "description": "IfLatestCheck makes the check conditional: it is only recorded\nwhile the entity's latest check is still the one the client saw,\ngiven as its lastInventoriedAt (RFC 3339) or \"never\". Otherwise the\nrequest fails with 409 and nothing is changed. Empty records the\ncheck unconditionally.",
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "ifParentId": {
+                    "description": "IfParentID makes the check conditional on where the entity is\nstored: it is only recorded while the entity is still directly in\nthis location or container. Otherwise the request fails with 409.",
                     "type": "string",
                     "x-nullable": true,
                     "x-omitempty": true

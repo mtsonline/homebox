@@ -387,3 +387,48 @@ func TestInventory_ConditionalCheckInvalidValue(t *testing.T) {
 	requireFieldError(t, err, "ifLatestCheck")
 	assert.Equal(t, 0, inventoryEventCount(t, e.ID))
 }
+
+// IfParentID: refused once the entity was moved elsewhere.
+func TestInventory_ConditionalOnParent(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	shelf := f.item(t, "Shelf")
+	other := f.item(t, "Other shelf")
+	e, err := tRepos.Entities.Create(ctx, f.gid, EntityCreate{Name: "Hammer", EntityTypeID: f.itemTy, ParentID: shelf.ID})
+	require.NoError(t, err)
+
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusFound, IfParentID: shelf.ID})
+	require.NoError(t, err)
+
+	require.NoError(t, tClient.Entity.UpdateOneID(e.ID).SetParentID(other.ID).Exec(ctx))
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusMissing, IfParentID: shelf.ID})
+	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Equal(t, InventoryStatusFound, *got.InventoryStatus)
+	assert.Equal(t, 1, inventoryEventCount(t, e.ID))
+}
+
+// A conditional check never moves the latest check back in time, even when
+// it echoes the latest time and this server's clock is behind it.
+func TestInventory_ConditionalCheckClockBehind(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Level")
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	future := out.LastInventoriedAt.Add(time.Hour)
+	require.NoError(t, tClient.Entity.UpdateOneID(e.ID).SetLastInventoriedAt(future).Exec(ctx))
+	seen, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusMissing, IfLatestCheck: latestAsClient(t, seen)})
+	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Equal(t, InventoryStatusFound, *got.InventoryStatus)
+	assert.WithinDuration(t, future, *got.LastInventoriedAt, time.Millisecond)
+}

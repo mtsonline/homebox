@@ -71,6 +71,10 @@ type (
 		// request fails with 409 and nothing is changed. Empty records the
 		// check unconditionally.
 		IfLatestCheck string `json:"ifLatestCheck" extensions:"x-nullable,x-omitempty"`
+		// IfParentID makes the check conditional on where the entity is
+		// stored: it is only recorded while the entity is still directly in
+		// this location or container. Otherwise the request fails with 409.
+		IfParentID uuid.UUID `json:"ifParentId" extensions:"x-nullable,x-omitempty"`
 	}
 
 	InventoryEventOut struct {
@@ -90,8 +94,8 @@ var (
 	ErrInventoryReasonRequired = errors.New("a reason is required to retire an entity")
 	ErrInventoryReasonInvalid  = errors.New("a reason can only be given when retiring an entity")
 	// ErrInventoryCheckedMeanwhile is returned for a conditional check when
-	// the entity was checked again after the time the client gave.
-	ErrInventoryCheckedMeanwhile = errors.New("the entity was checked again in the meantime")
+	// the entity was checked again or moved since the client read it.
+	ErrInventoryCheckedMeanwhile = errors.New("the entity was checked or moved in the meantime")
 )
 
 // latestCheckCondition returns the predicate for IfLatestCheck, or nil for an
@@ -253,12 +257,20 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 	// The latest-check fields follow the newest check: a check that started
 	// earlier but commits later must not replace a newer one. A conditional
 	// check (IfLatestCheck) is only recorded while its condition holds.
-	latest := entity.Or(entity.LastInventoriedAtIsNil(), entity.LastInventoriedAtLTE(now))
-	if condition != nil {
-		latest = condition
+	where := []predicate.Entity{
+		entity.ID(id),
+		entity.HasGroupWith(group.ID(gid)),
+		entity.Or(entity.LastInventoriedAtIsNil(), entity.LastInventoriedAtLTE(now)),
 	}
+	if condition != nil {
+		where = append(where, condition)
+	}
+	if data.IfParentID != uuid.Nil {
+		where = append(where, entity.HasParentWith(entity.ID(data.IfParentID)))
+	}
+	conditional := condition != nil || data.IfParentID != uuid.Nil
 	n, err := tx.Entity.Update().
-		Where(entity.ID(id), entity.HasGroupWith(group.ID(gid)), latest).
+		Where(where...).
 		SetLastInventoriedAt(now).
 		SetLastInventoriedByID(uid).
 		SetInventoryStatus(status).
@@ -275,7 +287,10 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 			recordSpanError(span, err)
 			return EntityOut{}, err
 		}
-		if condition != nil {
+		// A conditional check is refused; also when this server's clock is
+		// behind the latest check, so the latest check never goes back in
+		// time.
+		if conditional {
 			recordSpanError(span, ErrInventoryCheckedMeanwhile)
 			return EntityOut{}, ErrInventoryCheckedMeanwhile
 		}

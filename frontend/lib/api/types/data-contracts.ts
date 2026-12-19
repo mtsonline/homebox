@@ -1431,6 +1431,12 @@ export interface InventoryCheck {
    * check unconditionally.
    */
   ifLatestCheck?: string | null;
+  /**
+   * IfParentID makes the check conditional on where the entity is
+   * stored: it is only recorded while the entity is still directly in
+   * this location or container. Otherwise the request fails with 409.
+   */
+  ifParentId?: string | null;
   /** @maxLength 1000 */
   note?: string | null;
   /** Reason is required for status retired and must be empty otherwise. */

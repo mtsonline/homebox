@@ -722,12 +722,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/repo.EntityOut"
         "409":
-          description: ifLatestCheck was given and the entity was checked again in the
-            meantime
+          description: ifLatestCheck or ifParentId was given and the entity was checked or
+            moved in the meantime
           content:
             application/json:
               schema:
-                type: string
+                $ref: "#/components/schemas/validate.ErrorResponse"
   "/v1/entities/{id}/maintenance":
     get:
       security:
@@ -4770,6 +4770,14 @@ components:
             given as its lastInventoriedAt (RFC 3339) or "never". Otherwise the
             request fails with 409 and nothing is changed. Empty records the
             check unconditionally.
+          type: string
+          x-omitempty: true
+          nullable: true
+        ifParentId:
+          description: |-
+            IfParentID makes the check conditional on where the entity is
+            stored: it is only recorded while the entity is still directly in
+            this location or container. Otherwise the request fails with 409.
           type: string
           x-omitempty: true
           nullable: true
