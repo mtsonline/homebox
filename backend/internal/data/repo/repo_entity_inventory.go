@@ -169,6 +169,14 @@ func validateInventoryCheck(data InventoryCheck) error {
 	if len(data.Note) > InventoryNoteMaxLen {
 		return validate.NewFieldErrors(validate.NewFieldError("note", "must be at most 1000 bytes"))
 	}
+	// PostgreSQL text can't hold NUL; refuse it as a field error instead of
+	// failing the insert.
+	if strings.ContainsRune(data.Note, 0) {
+		return validate.NewFieldErrors(validate.NewFieldError("note", "must not contain NUL characters"))
+	}
+	if strings.ContainsRune(data.SoldTo, 0) {
+		return validate.NewFieldErrors(validate.NewFieldError("soldTo", "must not contain NUL characters"))
+	}
 	return nil
 }
 
@@ -224,13 +232,21 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 		return EntityOut{}, err
 	}
 
-	upd := tx.Entity.UpdateOneID(id).
+	// The latest-check fields follow the newest check: a check that started
+	// earlier but commits later (overlapping requests) must not replace a
+	// newer one. The condition is evaluated against the committed row.
+	if err := tx.Entity.Update().
+		Where(entity.ID(id), entity.Or(entity.LastInventoriedAtIsNil(), entity.LastInventoriedAtLTE(now))).
 		SetLastInventoriedAt(now).
 		SetLastInventoriedByID(uid).
-		SetInventoryStatus(status)
+		SetInventoryStatus(status).
+		Exec(ctx); err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
 
 	if data.Status == InventoryStatusRetired {
-		upd.SetArchived(true)
+		upd := tx.Entity.UpdateOneID(id).SetArchived(true)
 		if data.Reason == InventoryReasonSold {
 			soldDate := data.SoldDate.Time()
 			if soldDate.IsZero() {
@@ -241,11 +257,10 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 				SetSoldPrice(data.SoldPrice).
 				SetSoldNotes(data.Note)
 		}
-	}
-
-	if err := upd.Exec(ctx); err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
+		if err := upd.Exec(ctx); err != nil {
+			recordSpanError(span, err)
+			return EntityOut{}, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

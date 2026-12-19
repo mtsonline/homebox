@@ -125,12 +125,15 @@ func TestInventory_RetireSoldFillsSaleFields(t *testing.T) {
 	assert.Equal(t, "via classifieds", out.SoldNotes)
 
 	// Without a date the sale is dated today.
+	// "Today" is the server's local calendar date; the call may cross midnight.
 	e2 := f.item(t, "Lamp")
+	before := time.Now().Format(time.DateOnly)
 	out, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e2.ID, InventoryCheck{
 		Status: InventoryStatusRetired, Reason: InventoryReasonSold,
 	})
+	after := time.Now().Format(time.DateOnly)
 	require.NoError(t, err)
-	assert.Equal(t, time.Now().UTC().Format(time.DateOnly), out.SoldDate.Time().Format(time.DateOnly))
+	assert.Contains(t, []string{before, after}, out.SoldDate.Time().Format(time.DateOnly))
 }
 
 func TestInventory_Validation(t *testing.T) {
@@ -264,4 +267,44 @@ func TestGroup_InventoryEnabled(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, g.InventoryEnabled)
 	assert.False(t, g.ExternalCodesEnabled)
+}
+
+func TestInventory_NoteWithNULIsAFieldError(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Drill")
+	_, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound, Note: "a\x00b"})
+	require.Error(t, err)
+	assert.True(t, validate.IsFieldError(err))
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{
+		Status: InventoryStatusRetired, Reason: InventoryReasonSold, SoldTo: "x\x00y",
+	})
+	require.Error(t, err)
+	assert.True(t, validate.IsFieldError(err))
+}
+
+// A check that is older than the stored latest check (it started earlier but
+// was written later) is kept in the history but doesn't replace the latest
+// state.
+func TestInventory_OlderCheckDoesNotReplaceLatest(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Ladder")
+	_, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+
+	// Simulate the newer check having been written by another request.
+	future := time.Now().Add(time.Hour)
+	require.NoError(t, tClient.Entity.UpdateOneID(e.ID).SetLastInventoriedAt(future).Exec(ctx))
+
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusMissing})
+	require.NoError(t, err)
+	require.NotNil(t, out.InventoryStatus)
+	assert.Equal(t, InventoryStatusFound, *out.InventoryStatus, "the older check doesn't replace the newer result")
+	require.NotNil(t, out.LastInventoriedAt)
+	assert.WithinDuration(t, future, *out.LastInventoriedAt, time.Second)
+
+	hist, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Len(t, hist, 2, "both checks are in the history")
 }
