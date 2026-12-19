@@ -436,6 +436,14 @@
   // Finishing
 
   /**
+   * A time from the API as sent (full precision). A Date would lose the
+   * sub-millisecond part, which only makes the server refuse the check.
+   */
+  function asTime(v: Date | string): string {
+    return typeof v === "string" ? v : v.toISOString();
+  }
+
+  /**
    * Sets aside the open items that someone else checked or changed since the
    * run was loaded: they are left as they are. Returns false when the current
    * state could not be read.
@@ -450,11 +458,14 @@
     for (const item of openItems.value) {
       const fresh = now.get(item.id);
       // Gone from the selection (checked, moved, archived or deleted),
-      // checked again or moved: someone else took care of it.
+      // checked again, changed or moved (also with its container): someone
+      // else took care of it.
       if (
         !fresh ||
         (fresh.lastInventoriedAt ?? null) !== (item.lastInventoriedAt ?? null) ||
-        (fresh.parent?.id ?? null) !== (item.parent?.id ?? null)
+        asTime(fresh.updatedAt) !== asTime(item.updatedAt) ||
+        (fresh.parent?.id ?? null) !== (item.parent?.id ?? null) ||
+        (fresh.location?.id ?? null) !== (item.location?.id ?? null)
       ) {
         changed[item.id] = { id: item.id, name: item.name };
       }
@@ -486,9 +497,9 @@
         if (isCanceled || generation !== runGeneration) return;
         const failed: string[] = [];
         // Still unchecked at this point (the list can have changed while the
-        // question was open). Each is only marked while its latest check and
-        // its place are still the ones loaded with the run; the server
-        // refuses it otherwise.
+        // question was open). Each is only marked while its latest check is
+        // still the one loaded with the run and the item is unchanged; the
+        // server refuses it otherwise.
         for (const item of [...openItems.value]) {
           if (results.value[item.id]) continue;
           const out = await record(
@@ -496,8 +507,8 @@
             {
               status: "missing",
               ifLatestCheck: item.lastInventoriedAt ?? "never",
-              // In a location run, also refuse it once the item was moved.
-              ...(runLocationId.value && item.parent?.id ? { ifParentId: item.parent.id } : {}),
+              // Also refused once the item was moved or edited.
+              ifUnchangedSince: asTime(item.updatedAt),
             },
             {
               silent: true,
