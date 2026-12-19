@@ -19,7 +19,13 @@ The inventory is **off by default**. While it is off, nothing in Homebox looks o
 3. Select **Update Group**.
 </Steps>
 
-**Inventory** then appears in the menu. Turning it off again only hides the feature; the recorded checks are kept.
+**Inventory** then appears in the menu.
+
+Turning it off again switches the feature off, not only its menu entry: Homebox then refuses new checks, retiring
+through the inventory and the check history, in the app and through the API. Nothing is deleted. The recorded checks
+stay in the collection and in collection backups. Each item's latest check (date and result) also stays part of the item
+data, and the item list can still be filtered by it through the API. When you turn the inventory on again, everything is
+available as before.
 
 ## Starting an inventory
 
