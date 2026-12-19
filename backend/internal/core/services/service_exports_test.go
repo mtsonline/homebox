@@ -662,7 +662,7 @@ func TestImportRejectsForeignKeyOutsideArchive(t *testing.T) {
 
 // TestExportTablesCoverAllForeignKeys guards against schema drift: every FK
 // column the destination database has on an exported table must be handled
-// by the tableSpec (group/user/fk/defer). A FK column the spec does not know
+// by the tableSpec (group/user/fk/defer/null). A FK column the spec does not know
 // about would otherwise be inserted verbatim from the archive — which is
 // exactly what rejectUnmappedFKColumns refuses at import time, so this test
 // makes a legitimate export carrying such a column fail here first.
@@ -685,6 +685,9 @@ func TestExportTablesCoverAllForeignKeys(t *testing.T) {
 			known[c] = struct{}{}
 		}
 		for c := range spec.deferCols {
+			known[c] = struct{}{}
+		}
+		for _, c := range spec.nullCols {
 			known[c] = struct{}{}
 		}
 		for col := range dbFKs {
