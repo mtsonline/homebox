@@ -150,6 +150,10 @@
   const loading = ref(false);
   const items = ref<EntitySummary[]>([]);
   const results = ref<Record<string, RunResult>>({});
+  /** Open items that someone else checked or changed while this run was open. */
+  const changedElsewhere = ref<Record<string, { id: string; name: string }>>({});
+  /** The list query of the current run, to read the items' current state on Finish. */
+  let runQuery: ItemsQuery | null = null;
   const currentId = ref<string | null>(null);
   const scopeLocation = ref<{ id: string; name: string } | null>(null);
   /** Where the user says they are standing; used for "move here". */
@@ -161,11 +165,11 @@
   /** Changes with each (re)loaded run; answers for an earlier run are ignored. */
   let runGeneration = 0;
 
-  const openItems = computed(() => items.value.filter(i => !results.value[i.id]));
+  const openItems = computed(() => items.value.filter(i => !results.value[i.id] && !changedElsewhere.value[i.id]));
   const doneList = computed(() => Object.values(results.value));
   const current = computed(() => openItems.value.find(i => i.id === currentId.value) ?? openItems.value[0] ?? null);
   const counts = computed(() => {
-    const c = { found: 0, missing: 0, retired: 0, moved: 0 };
+    const c = { found: 0, missing: 0, retired: 0, moved: 0, elsewhere: Object.keys(changedElsewhere.value).length };
     for (const r of doneList.value) {
       c[r.status]++;
       if (r.moved) c.moved++;
@@ -188,6 +192,8 @@
     loading.value = true;
     finished.value = false;
     results.value = {};
+    changedElsewhere.value = {};
+    runQuery = null;
     currentId.value = null;
     movePrompt.value = null;
 
@@ -221,6 +227,7 @@
         items.value = [];
         return;
       }
+      runQuery = query;
       items.value = res.data.items;
     } finally {
       if (generation === runGeneration) loading.value = false;
@@ -236,6 +243,8 @@
         runGeneration++;
         items.value = [];
         results.value = {};
+        changedElsewhere.value = {};
+        runQuery = null;
         finished.value = false;
       }
     },
@@ -253,12 +262,17 @@
   async function record(
     entity: { id: string; name: string },
     check: InventoryCheck,
-    opts: { silent?: boolean } = {}
+    opts: { silent?: boolean; onConflict?: () => void } = {}
   ): Promise<EntityOut | null> {
     const generation = runGeneration;
     const res = await api.items.inventory.record(entity.id, check);
     // Saved, but the run it belongs to was left or replaced meanwhile.
     if (generation !== runGeneration) return null;
+    // A conditional check (ifLatestCheck) that someone else's check overtook.
+    if (res.error && res.status === 409 && opts.onConflict) {
+      opts.onConflict();
+      return null;
+    }
     if (res.error || !res.data) {
       toast.error(t("inventory.toast.record_failed", { name: entity.name }));
       return null;
@@ -417,6 +431,30 @@
   // ---------------------------------------------------------------------------
   // Finishing
 
+  /**
+   * Sets aside the open items that someone else checked or changed since the
+   * run was loaded: they are left as they are. Returns false when the current
+   * state could not be read.
+   */
+  async function setAsideChangedItems(generation: number): Promise<boolean> {
+    if (!runQuery) return false;
+    const res = await api.items.getAll(runQuery);
+    if (generation !== runGeneration) return false;
+    if (res.error || !res.data) return false;
+    const now = new Map(res.data.items.map(i => [i.id, i]));
+    const changed = { ...changedElsewhere.value };
+    for (const item of openItems.value) {
+      const fresh = now.get(item.id);
+      // Gone from the selection (checked, moved, archived or deleted) or
+      // checked again: someone else took care of it.
+      if (!fresh || (fresh.lastInventoriedAt ?? null) !== (item.lastInventoriedAt ?? null)) {
+        changed[item.id] = { id: item.id, name: item.name };
+      }
+    }
+    changedElsewhere.value = changed;
+    return true;
+  }
+
   async function finish() {
     if (busy.value) return;
     // No scans while the question is open: an item checked meanwhile would
@@ -424,27 +462,43 @@
     busy.value = true;
     try {
       const generation = runGeneration;
+      if (openItems.value.length > 0) {
+        if (!(await setAsideChangedItems(generation))) {
+          if (generation === runGeneration) {
+            const msg = t("inventory.finish.state_failed");
+            toast.error(msg);
+            announce(msg);
+          }
+          return;
+        }
+      }
       const count = openItems.value.length;
       if (count > 0) {
-        const { isCanceled } = await confirm.open(t("inventory.finish.confirm_missing", { count }, count));
+        const { isCanceled } = await confirm.open(t("inventory.finish.confirm_missing", { count }));
         if (isCanceled || generation !== runGeneration) return;
         const failed: string[] = [];
         // Still unchecked at this point (the list can have changed while the
-        // question was open).
+        // question was open). Each is only marked while its latest check is
+        // still the one loaded with the run; the server refuses it otherwise.
         for (const item of [...openItems.value]) {
           if (results.value[item.id]) continue;
-          const out = await record(item, { status: "missing" }, { silent: true });
+          const out = await record(
+            item,
+            { status: "missing", ifLatestCheck: item.lastInventoriedAt ?? "never" },
+            {
+              silent: true,
+              onConflict: () => {
+                changedElsewhere.value = { ...changedElsewhere.value, [item.id]: { id: item.id, name: item.name } };
+              },
+            }
+          );
           if (generation !== runGeneration) return;
-          if (!out) failed.push(item.name);
+          if (!out && !changedElsewhere.value[item.id]) failed.push(item.name);
         }
         if (failed.length > 0) {
           // The run stays open: the failed items are still in the list and
           // "Finish" can be pressed again.
-          const msg = t(
-            "inventory.finish.some_failed",
-            { count: failed.length, names: failed.join(", ") },
-            failed.length
-          );
+          const msg = t("inventory.finish.some_failed", { count: failed.length, names: failed.join(", ") });
           toast.error(msg);
           announce(msg);
           return;
@@ -452,7 +506,12 @@
       }
       runScanner.value?.stopCamera();
       finished.value = true;
-      announce(t("inventory.finish.done"));
+      const elsewhere = Object.keys(changedElsewhere.value).length;
+      announce(
+        elsewhere > 0
+          ? `${t("inventory.finish.done")} ${t("inventory.finish.changed_elsewhere", { count: elsewhere })}`
+          : t("inventory.finish.done")
+      );
     } finally {
       busy.value = false;
     }
@@ -779,11 +838,20 @@
           <li>{{ $t("inventory.summary.missing", { count: counts.missing }) }}</li>
           <li>{{ $t("inventory.summary.retired", { count: counts.retired }) }}</li>
           <li v-if="counts.moved">{{ $t("inventory.summary.moved", { count: counts.moved }) }}</li>
+          <li v-if="counts.elsewhere">{{ $t("inventory.summary.changed_elsewhere", { count: counts.elsewhere }) }}</li>
         </ul>
         <template v-if="counts.missing">
           <h3 class="font-medium">{{ $t("inventory.summary.missing_list") }}</h3>
           <ul class="list-inside list-disc text-sm">
             <li v-for="r in doneList.filter(x => x.status === 'missing')" :key="r.id">
+              <NuxtLink :to="`/item/${r.id}`" class="hover:underline">{{ r.name }}</NuxtLink>
+            </li>
+          </ul>
+        </template>
+        <template v-if="counts.elsewhere">
+          <h3 class="font-medium">{{ $t("inventory.summary.changed_elsewhere_list") }}</h3>
+          <ul class="list-inside list-disc text-sm">
+            <li v-for="r in Object.values(changedElsewhere)" :key="r.id">
               <NuxtLink :to="`/item/${r.id}`" class="hover:underline">{{ r.name }}</NuxtLink>
             </li>
           </ul>

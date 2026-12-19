@@ -33,10 +33,25 @@ export function inventoryDueBefore(due: InventoryDue, customDate?: string, now =
     case "never":
       return NEVER_INVENTORIED_BEFORE;
     case "custom":
-      return customDate || undefined;
+      return localDayStart(customDate);
     default:
       return subtractMonths(now, Number(due)).toISOString();
   }
+}
+
+/**
+ * The start of a picked day (YYYY-MM-DD) in the browser's time zone, as an
+ * RFC 3339 time. The API reads a bare date as midnight UTC, which would move
+ * checks made around midnight to the wrong day.
+ */
+export function localDayStart(day?: string): string | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? "");
+  if (!m) return undefined;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) {
+    return undefined;
+  }
+  return d.toISOString();
 }
 
 /**

@@ -1036,10 +1036,12 @@
         },
         "finish": {
             "button": "Finish inventory",
-            "confirm_missing": "Mark the remaining item as missing? | Mark the {count} remaining items as missing?",
+            "changed_elsewhere": "{count, plural, one {1 item was checked or changed by someone else in the meantime and was left as it is.} other {{count} items were checked or changed by someone else in the meantime and were left as they are.}}",
+            "confirm_missing": "{count, plural, one {Mark the remaining item as missing?} other {Mark the {count} remaining items as missing?}}",
             "done": "Inventory finished.",
             "hint": "Items not checked yet ({count}) will be marked as missing.",
-            "some_failed": "{names} could not be marked as missing. The inventory stays open; try Finish again. | {count} items could not be marked as missing: {names}. The inventory stays open; try Finish again."
+            "some_failed": "{count, plural, one {{names} could not be marked as missing. The inventory stays open; try Finish again.} other {{count} items could not be marked as missing: {names}. The inventory stays open; try Finish again.}}",
+            "state_failed": "Couldn't read the current state of the remaining items. Nothing was marked as missing; try Finish again."
         },
         "last_checked": "Last checked",
         "list": {
@@ -1124,6 +1126,8 @@
             "retired": "Retired"
         },
         "summary": {
+            "changed_elsewhere": "Checked or changed by someone else: {count}",
+            "changed_elsewhere_list": "Checked or changed by someone else",
             "found": "Present: {count}",
             "missing": "Missing: {count}",
             "missing_list": "Missing items",

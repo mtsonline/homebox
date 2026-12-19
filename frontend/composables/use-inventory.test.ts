@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { inventoryDueBefore, locationWithDescendants, parseScannedCode, subtractMonths } from "./use-inventory";
+import {
+  inventoryDueBefore,
+  localDayStart,
+  locationWithDescendants,
+  parseScannedCode,
+  subtractMonths,
+} from "./use-inventory";
 
 const ID = "0b7e6c1e-3c8a-4f4e-9d0e-6c2f1a7b9e01";
 
@@ -87,8 +93,23 @@ describe("inventoryDueBefore", () => {
     expect(inventoryDueBefore("all", undefined, now)).toBeUndefined();
     expect(inventoryDueBefore("missing", undefined, now)).toBeUndefined();
     expect(inventoryDueBefore("never", undefined, now)).toBe("1970-01-01");
-    expect(inventoryDueBefore("custom", "2026-06-01", now)).toBe("2026-06-01");
+    expect(inventoryDueBefore("custom", "2026-06-01", now)).toBe(new Date(2026, 5, 1).toISOString());
+    expect(inventoryDueBefore("custom", "", now)).toBeUndefined();
     expect(inventoryDueBefore("3", undefined, now)!.slice(0, 7)).toBe("2026-09");
+  });
+});
+
+describe("localDayStart", () => {
+  test("midnight in the browser's time zone", () => {
+    const got = new Date(localDayStart("2026-12-19")!);
+    expect([got.getFullYear(), got.getMonth(), got.getDate(), got.getHours(), got.getMinutes()]).toEqual([
+      2026, 11, 19, 0, 0,
+    ]);
+  });
+  test("invalid days", () => {
+    expect(localDayStart(undefined)).toBeUndefined();
+    expect(localDayStart("2026-02-30")).toBeUndefined();
+    expect(localDayStart("19.12.2026")).toBeUndefined();
   });
 });
 
