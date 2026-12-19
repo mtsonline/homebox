@@ -38,7 +38,7 @@
           :aria-describedby="hint ? hintId : undefined"
           @keydown.enter.prevent="submit"
         />
-        <Button type="button" variant="secondary" class="shrink-0" :disabled="busy || !code.trim()" @click="submit">
+        <Button type="button" variant="secondary" class="shrink-0" :disabled="!code.trim()" @click="submit">
           {{ submitLabel }}
         </Button>
       </div>
@@ -107,6 +107,12 @@
     onResult: (result: Result) => {
       const text = result.getText();
       const now = Date.now();
+      if (props.busy) {
+        // The previous code is still being handled: read this one again
+        // later (it stays in view), without treating it as seen.
+        setTimeout(resume, 500);
+        return;
+      }
       if (text !== last.text || now - last.at > CAMERA_REPEAT_MS) {
         last = { text, at: now };
         emit("code", text);
@@ -146,11 +152,28 @@
     cameraOn.value = !cameraOn.value;
   }
 
+  // Typed codes (also from handheld scanners, which type fast) wait while
+  // the previous code is handled, so none is lost.
+  const queue: string[] = [];
+  function flushQueue() {
+    if (props.busy) return;
+    const next = queue.shift();
+    if (next !== undefined) emit("code", next);
+  }
+  watch(
+    () => props.busy,
+    busy => {
+      if (!busy) flushQueue();
+    }
+  );
+
   function submit() {
     unlockScanSound();
     const value = code.value;
     code.value = "";
-    if (value.trim()) emit("code", value);
+    if (!value.trim()) return;
+    queue.push(value);
+    flushQueue();
   }
 
   function stopCamera() {
