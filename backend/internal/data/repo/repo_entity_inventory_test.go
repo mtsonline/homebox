@@ -388,8 +388,8 @@ func TestInventory_ConditionalCheckInvalidValue(t *testing.T) {
 	assert.Equal(t, 0, inventoryEventCount(t, e.ID))
 }
 
-// IfParentID: refused once the entity was moved elsewhere.
-func TestInventory_ConditionalOnParent(t *testing.T) {
+// IfUnchangedSince: refused once the entity was moved or edited.
+func TestInventory_ConditionalOnUnchanged(t *testing.T) {
 	ctx := context.Background()
 	f := newInventoryFixture(t)
 	shelf := f.item(t, "Shelf")
@@ -397,17 +397,39 @@ func TestInventory_ConditionalOnParent(t *testing.T) {
 	e, err := tRepos.Entities.Create(ctx, f.gid, EntityCreate{Name: "Hammer", EntityTypeID: f.itemTy, ParentID: shelf.ID})
 	require.NoError(t, err)
 
-	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
-		InventoryCheck{Status: InventoryStatusFound, IfParentID: shelf.ID})
+	seen, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusFound, IfUnchangedSince: seen.UpdatedAt})
 	require.NoError(t, err)
 
+	time.Sleep(5 * time.Millisecond)
 	require.NoError(t, tClient.Entity.UpdateOneID(e.ID).SetParentID(other.ID).Exec(ctx))
 	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
-		InventoryCheck{Status: InventoryStatusMissing, IfParentID: shelf.ID})
+		InventoryCheck{Status: InventoryStatusMissing, IfUnchangedSince: out.UpdatedAt})
 	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
 	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
 	require.NoError(t, err)
 	assert.Equal(t, InventoryStatusFound, *got.InventoryStatus)
+	assert.Equal(t, 1, inventoryEventCount(t, e.ID))
+}
+
+// A retire that a newer check overtook archives nothing.
+func TestInventory_OvertakenRetireIsRefused(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Old radio")
+	out, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	// A newer check than this server's clock, as if the retire started earlier.
+	require.NoError(t, tClient.Entity.UpdateOneID(e.ID).SetLastInventoriedAt(out.LastInventoriedAt.Add(time.Hour)).Exec(ctx))
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusRetired, Reason: InventoryReasonSold, SoldTo: "Someone"})
+	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.False(t, got.Archived)
+	assert.Empty(t, got.SoldTo)
 	assert.Equal(t, 1, inventoryEventCount(t, e.ID))
 }
 

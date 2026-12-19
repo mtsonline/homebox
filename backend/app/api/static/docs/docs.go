@@ -1061,7 +1061,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "ifLatestCheck or ifParentId was given and the entity was checked or moved in the meantime",
+                        "description": "the entity was checked or changed in the meantime (ifLatestCheck, ifUnchangedSince, or a retire overtaken by a newer check)",
                         "schema": {
                             "$ref": "#/definitions/validate.ErrorResponse"
                         }
@@ -7016,8 +7016,8 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
-                "ifParentId": {
-                    "description": "IfParentID makes the check conditional on where the entity is\nstored: it is only recorded while the entity is still directly in\nthis location or container. Otherwise the request fails with 409.",
+                "ifUnchangedSince": {
+                    "description": "IfUnchangedSince makes the check conditional on the entity itself:\nit is only recorded while the entity was not changed (moved,\nedited, checked) after this time, the updatedAt the client saw.\nOtherwise the request fails with 409.",
                     "type": "string",
                     "x-nullable": true,
                     "x-omitempty": true

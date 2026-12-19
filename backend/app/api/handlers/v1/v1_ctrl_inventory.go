@@ -22,7 +22,7 @@ import (
 //	@Param			id		path		string				true	"Entity ID"
 //	@Param			payload	body		repo.InventoryCheck	true	"Inventory check"
 //	@Success		200		{object}	repo.EntityOut
-//	@Failure		409		{object}	validate.ErrorResponse	"ifLatestCheck or ifParentId was given and the entity was checked or moved in the meantime"
+//	@Failure		409		{object}	validate.ErrorResponse	"the entity was checked or changed in the meantime (ifLatestCheck, ifUnchangedSince, or a retire overtaken by a newer check)"
 //	@Router			/v1/entities/{id}/inventory [POST]
 //	@Security		Bearer
 func (ctrl *V1Controller) HandleInventoryRecord() errchain.HandlerFunc {

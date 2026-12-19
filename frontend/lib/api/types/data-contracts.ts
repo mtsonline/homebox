@@ -1432,11 +1432,12 @@ export interface InventoryCheck {
    */
   ifLatestCheck?: string | null;
   /**
-   * IfParentID makes the check conditional on where the entity is
-   * stored: it is only recorded while the entity is still directly in
-   * this location or container. Otherwise the request fails with 409.
+   * IfUnchangedSince makes the check conditional on the entity itself:
+   * it is only recorded while the entity was not changed (moved,
+   * edited, checked) after this time, the updatedAt the client saw.
+   * Otherwise the request fails with 409.
    */
-  ifParentId?: string | null;
+  ifUnchangedSince?: string | null;
   /** @maxLength 1000 */
   note?: string | null;
   /** Reason is required for status retired and must be empty otherwise. */

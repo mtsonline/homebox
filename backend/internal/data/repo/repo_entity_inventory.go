@@ -71,10 +71,11 @@ type (
 		// request fails with 409 and nothing is changed. Empty records the
 		// check unconditionally.
 		IfLatestCheck string `json:"ifLatestCheck" extensions:"x-nullable,x-omitempty"`
-		// IfParentID makes the check conditional on where the entity is
-		// stored: it is only recorded while the entity is still directly in
-		// this location or container. Otherwise the request fails with 409.
-		IfParentID uuid.UUID `json:"ifParentId" extensions:"x-nullable,x-omitempty"`
+		// IfUnchangedSince makes the check conditional on the entity itself:
+		// it is only recorded while the entity was not changed (moved,
+		// edited, checked) after this time, the updatedAt the client saw.
+		// Otherwise the request fails with 409.
+		IfUnchangedSince time.Time `json:"ifUnchangedSince" extensions:"x-nullable,x-omitempty"`
 	}
 
 	InventoryEventOut struct {
@@ -94,8 +95,9 @@ var (
 	ErrInventoryReasonRequired = errors.New("a reason is required to retire an entity")
 	ErrInventoryReasonInvalid  = errors.New("a reason can only be given when retiring an entity")
 	// ErrInventoryCheckedMeanwhile is returned for a conditional check when
-	// the entity was checked again or moved since the client read it.
-	ErrInventoryCheckedMeanwhile = errors.New("the entity was checked or moved in the meantime")
+	// the entity was checked or changed since the client read it, and for a
+	// retire that a newer check overtook.
+	ErrInventoryCheckedMeanwhile = errors.New("the entity was checked or changed in the meantime")
 )
 
 // latestCheckCondition returns the predicate for IfLatestCheck, or nil for an
@@ -265,10 +267,10 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 	if condition != nil {
 		where = append(where, condition)
 	}
-	if data.IfParentID != uuid.Nil {
-		where = append(where, entity.HasParentWith(entity.ID(data.IfParentID)))
+	if !data.IfUnchangedSince.IsZero() {
+		where = append(where, entity.UpdatedAtLTE(data.IfUnchangedSince))
 	}
-	conditional := condition != nil || data.IfParentID != uuid.Nil
+	conditional := condition != nil || !data.IfUnchangedSince.IsZero()
 	n, err := tx.Entity.Update().
 		Where(where...).
 		SetLastInventoriedAt(now).
@@ -291,6 +293,12 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 		// behind the latest check, so the latest check never goes back in
 		// time.
 		if conditional {
+			recordSpanError(span, ErrInventoryCheckedMeanwhile)
+			return EntityOut{}, ErrInventoryCheckedMeanwhile
+		}
+		// Retiring archives the entity (and fills the sale details); an
+		// older retire must not do that behind a newer check's back.
+		if data.Status == InventoryStatusRetired {
 			recordSpanError(span, ErrInventoryCheckedMeanwhile)
 			return EntityOut{}, ErrInventoryCheckedMeanwhile
 		}
