@@ -284,6 +284,10 @@
       ...results.value,
       [entity.id]: { id: entity.id, name: entity.name, status: check.status },
     };
+    if (changedElsewhere.value[entity.id]) {
+      const { [entity.id]: _checkedHere, ...rest } = changedElsewhere.value;
+      changedElsewhere.value = rest;
+    }
 
     if (!opts.silent) {
       const status = t(`inventory.status.${check.status}`);
@@ -445,9 +449,13 @@
     const changed = { ...changedElsewhere.value };
     for (const item of openItems.value) {
       const fresh = now.get(item.id);
-      // Gone from the selection (checked, moved, archived or deleted) or
-      // checked again: someone else took care of it.
-      if (!fresh || (fresh.lastInventoriedAt ?? null) !== (item.lastInventoriedAt ?? null)) {
+      // Gone from the selection (checked, moved, archived or deleted),
+      // checked again or moved: someone else took care of it.
+      if (
+        !fresh ||
+        (fresh.lastInventoriedAt ?? null) !== (item.lastInventoriedAt ?? null) ||
+        (fresh.parent?.id ?? null) !== (item.parent?.id ?? null)
+      ) {
         changed[item.id] = { id: item.id, name: item.name };
       }
     }
@@ -478,13 +486,19 @@
         if (isCanceled || generation !== runGeneration) return;
         const failed: string[] = [];
         // Still unchecked at this point (the list can have changed while the
-        // question was open). Each is only marked while its latest check is
-        // still the one loaded with the run; the server refuses it otherwise.
+        // question was open). Each is only marked while its latest check and
+        // its place are still the ones loaded with the run; the server
+        // refuses it otherwise.
         for (const item of [...openItems.value]) {
           if (results.value[item.id]) continue;
           const out = await record(
             item,
-            { status: "missing", ifLatestCheck: item.lastInventoriedAt ?? "never" },
+            {
+              status: "missing",
+              ifLatestCheck: item.lastInventoriedAt ?? "never",
+              // In a location run, also refuse it once the item was moved.
+              ...(runLocationId.value && item.parent?.id ? { ifParentId: item.parent.id } : {}),
+            },
             {
               silent: true,
               onConflict: () => {
