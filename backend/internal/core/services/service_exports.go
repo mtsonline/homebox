@@ -1634,12 +1634,16 @@ func wipeGroup(ctx context.Context, db sqlExecer, dialect string, gid uuid.UUID)
 // from its restored history. The archive dumps the entities and the history
 // separately, so a check committed in between could otherwise leave an entity
 // "never checked" next to a history entry. Who checked isn't exported, so it
-// stays empty.
+// stays empty. Checks with the same time are ordered by the status the
+// archive stored on the entity, not by their IDs, which the import replaces
+// with new random ones.
 func rebuildLatestInventory(ctx context.Context, db sqlExecer, dialect string, gid uuid.UUID) error {
 	q := `UPDATE entities SET
 		last_inventoried_at = (SELECT MAX(ie.created_at) FROM inventory_events ie WHERE ie.entity_id = entities.id),
 		inventory_status = (SELECT ie.status FROM inventory_events ie WHERE ie.entity_id = entities.id
-			ORDER BY ie.created_at DESC, ie.id DESC LIMIT 1),
+			ORDER BY ie.created_at DESC,
+				CASE WHEN ie.status = entities.inventory_status THEN 0 ELSE 1 END,
+				ie.id DESC LIMIT 1),
 		last_inventoried_by_id = NULL
 	WHERE group_entities = ? AND EXISTS (SELECT 1 FROM inventory_events ie WHERE ie.entity_id = entities.id)`
 	_, err := db.ExecContext(ctx, rebindPlaceholders(q, dialect), gid.String())

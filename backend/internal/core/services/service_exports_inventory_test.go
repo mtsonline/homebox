@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -244,4 +245,39 @@ func TestImportArchiveWithoutInventoryData(t *testing.T) {
 	n, err := tClient.InventoryEvent.Query().Where(inventoryevent.EntityID(got.ID)).Count(ctx)
 	require.NoError(t, err)
 	assert.Zero(t, n)
+}
+
+// Checks with the same time: the status stored on the entity decides, not the
+// (newly generated) event IDs.
+func TestRebuildLatestInventory_EqualTimes(t *testing.T) {
+	ctx := context.Background()
+	g, err := tRepos.Groups.GroupCreate(ctx, "inv-ties-"+uuid.NewString()[:4], uuid.Nil)
+	require.NoError(t, err)
+	itemET, err := tRepos.EntityTypes.GetDefault(ctx, g.ID, false)
+	require.NoError(t, err)
+	at := time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)
+	for i, stored := range []entity.InventoryStatus{entity.InventoryStatusMissing, entity.InventoryStatusFound} {
+		low := uuid.MustParse(fmt.Sprintf("00000000-0000-4000-8000-00000000000%d", i))
+		high := uuid.MustParse(fmt.Sprintf("ffffffff-ffff-4fff-bfff-fffffffffff%d", i))
+		item, err := tRepos.Entities.Create(ctx, g.ID, repo.EntityCreate{Name: "Tie " + stored.String(), EntityTypeID: itemET.ID})
+		require.NoError(t, err)
+		// The highest ID holds the other status, so ordering by ID would pick it.
+		other := inventoryevent.StatusFound
+		if stored == entity.InventoryStatusFound {
+			other = inventoryevent.StatusMissing
+		}
+		_, err = tClient.InventoryEvent.Create().SetID(low).SetEntityID(item.ID).
+			SetStatus(inventoryevent.Status(stored)).SetCreatedAt(at).SetUpdatedAt(at).Save(ctx)
+		require.NoError(t, err)
+		_, err = tClient.InventoryEvent.Create().SetID(high).SetEntityID(item.ID).
+			SetStatus(other).SetCreatedAt(at).SetUpdatedAt(at).Save(ctx)
+		require.NoError(t, err)
+		require.NoError(t, tClient.Entity.UpdateOneID(item.ID).SetInventoryStatus(stored).SetLastInventoriedAt(at).Exec(ctx))
+
+		require.NoError(t, rebuildLatestInventory(ctx, tSvc.Exports.db.Sql(), tSvc.Exports.dialect, g.ID))
+		got, err := tClient.Entity.Get(ctx, item.ID)
+		require.NoError(t, err)
+		require.NotNil(t, got.InventoryStatus)
+		assert.Equal(t, stored, *got.InventoryStatus)
+	}
 }
