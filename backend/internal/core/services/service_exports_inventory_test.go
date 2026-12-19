@@ -4,6 +4,9 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
+	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -158,4 +161,87 @@ func TestIsGroupReadyForImport_InventoryChecks(t *testing.T) {
 	ready, err = tSvc.Exports.IsGroupReadyForImport(ctx, g.ID)
 	require.NoError(t, err)
 	assert.False(t, ready, "a restore would delete the recorded checks")
+}
+
+// An archive from a Homebox version without inventory (no inventory columns,
+// no inventory_events.json) still imports. Upstream bumps ExportSchemaVersion
+// only when an older archive can no longer be imported, so adding the
+// inventory data keeps version 1.
+func TestImportArchiveWithoutInventoryData(t *testing.T) {
+	ctx := context.Background()
+	src, err := tRepos.Groups.GroupCreate(ctx, "export-inv-old-"+uuid.NewString()[:4], uuid.Nil)
+	require.NoError(t, err)
+	itemET, err := tRepos.EntityTypes.GetDefault(ctx, src.ID, false)
+	require.NoError(t, err)
+	item, err := tRepos.Entities.Create(ctx, src.ID, repo.EntityCreate{Name: "Old ladder", EntityTypeID: itemET.ID})
+	require.NoError(t, err)
+	_, err = tRepos.Entities.RecordInventory(ctx, src.ID, tUser.ID, item.ID, repo.InventoryCheck{Status: repo.InventoryStatusFound})
+	require.NoError(t, err)
+
+	expRow, err := tRepos.Exports.Create(ctx, src.ID)
+	require.NoError(t, err)
+	artifactPath, _, err := tSvc.Exports.buildArtifact(ctx, expRow.ID, src.ID)
+	require.NoError(t, err)
+
+	att := tSvc.Exports.repos.Attachments
+	bk, err := blob.OpenBucket(ctx, att.GetConnString())
+	require.NoError(t, err)
+	defer func() { _ = bk.Close() }()
+	raw, err := bk.ReadAll(ctx, att.GetFullPath(artifactPath))
+	require.NoError(t, err)
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	require.NoError(t, err)
+
+	// Rewrite the archive the way a version without inventory wrote it.
+	var out bytes.Buffer
+	zw := zip.NewWriter(&out)
+	stripped := 0
+	for _, f := range zr.File {
+		if f.Name == "inventory_events.json" {
+			continue
+		}
+		rc, err := f.Open()
+		require.NoError(t, err)
+		data, err := io.ReadAll(rc)
+		require.NoError(t, err)
+		_ = rc.Close()
+		if f.Name == "entities.json" || f.Name == "groups.json" {
+			var rows []map[string]any
+			require.NoError(t, json.Unmarshal(data, &rows))
+			for _, row := range rows {
+				for k := range row {
+					if strings.HasPrefix(k, "inventory_") || strings.HasPrefix(k, "last_inventoried_") {
+						delete(row, k)
+						stripped++
+					}
+				}
+			}
+			data, err = json.Marshal(rows)
+			require.NoError(t, err)
+		}
+		w, err := zw.Create(f.Name)
+		require.NoError(t, err)
+		_, err = w.Write(data)
+		require.NoError(t, err)
+	}
+	require.NoError(t, zw.Close())
+	require.Positive(t, stripped, "the export had inventory columns to strip")
+
+	dst, err := tRepos.Groups.GroupCreate(ctx, "export-inv-old-dst-"+uuid.NewString()[:4], uuid.Nil)
+	require.NoError(t, err)
+	importKey := dst.ID.String() + "/imports/" + uuid.New().String() + ".zip"
+	require.NoError(t, bk.WriteAll(ctx, att.GetFullPath(importKey), out.Bytes(), nil))
+	impRow, err := tRepos.Exports.CreateImport(ctx, dst.ID, importKey, int64(out.Len()))
+	require.NoError(t, err)
+	tSvc.Exports.RunImport(ctx, dst.ID, tUser.ID, impRow.ID)
+
+	got, err := tClient.Entity.Query().
+		Where(entity.HasGroupWith(group.ID(dst.ID)), entity.Name("Old ladder")).
+		Only(ctx)
+	require.NoError(t, err)
+	assert.Nil(t, got.InventoryStatus)
+	assert.Nil(t, got.LastInventoriedAt)
+	n, err := tClient.InventoryEvent.Query().Where(inventoryevent.EntityID(got.ID)).Count(ctx)
+	require.NoError(t, err)
+	assert.Zero(t, n)
 }
