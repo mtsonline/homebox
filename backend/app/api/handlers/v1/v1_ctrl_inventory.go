@@ -22,6 +22,7 @@ import (
 //	@Param			id		path		string				true	"Entity ID"
 //	@Param			payload	body		repo.InventoryCheck	true	"Inventory check"
 //	@Success		200		{object}	repo.EntityOut
+//	@Failure		403		{object}	validate.ErrorResponse	"the inventory is turned off for this collection"
 //	@Failure		409		{object}	validate.ErrorResponse	"the entity was checked or changed in the meantime (ifLatestCheck, ifUnchangedSince, or a retire overtaken by a newer check)"
 //	@Router			/v1/entities/{id}/inventory [POST]
 //	@Security		Bearer
@@ -39,6 +40,9 @@ func (ctrl *V1Controller) HandleInventoryRecord() errchain.HandlerFunc {
 			if errors.Is(err, repo.ErrInventoryCheckedMeanwhile) {
 				return out, validate.NewRequestError(err, http.StatusConflict)
 			}
+			if errors.Is(err, repo.ErrInventoryDisabled) {
+				return out, validate.NewRequestError(err, http.StatusForbidden)
+			}
 		}
 		return out, err
 	}
@@ -51,8 +55,9 @@ func (ctrl *V1Controller) HandleInventoryRecord() errchain.HandlerFunc {
 //	@Summary	Get inventory history
 //	@Tags		Inventory
 //	@Produce	json
-//	@Param		id	path	string	true	"Entity ID"
-//	@Success	200	{array}	repo.InventoryEventOut
+//	@Param		id	path		string	true	"Entity ID"
+//	@Success	200	{array}		repo.InventoryEventOut
+//	@Failure	403	{object}	validate.ErrorResponse	"the inventory is turned off for this collection"
 //	@Router		/v1/entities/{id}/inventory [GET]
 //	@Security	Bearer
 func (ctrl *V1Controller) HandleInventoryHistory() errchain.HandlerFunc {
@@ -65,6 +70,9 @@ func (ctrl *V1Controller) HandleInventoryHistory() errchain.HandlerFunc {
 		out, err := ctrl.repo.Entities.GetInventoryHistory(auth, auth.GID, id)
 		if err != nil {
 			recordCtrlSpanError(span, err)
+			if errors.Is(err, repo.ErrInventoryDisabled) {
+				return out, validate.NewRequestError(err, http.StatusForbidden)
+			}
 		}
 		return out, err
 	}

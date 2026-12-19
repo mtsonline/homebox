@@ -1122,6 +1122,16 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "the inventory is turned off for this collection",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/validate.ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -1165,6 +1175,16 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/repo.EntityOut"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "the inventory is turned off for this collection",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/validate.ErrorResponse"
                                 }
                             }
                         }

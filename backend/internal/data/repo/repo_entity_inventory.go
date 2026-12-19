@@ -94,6 +94,9 @@ const InventoryNeverChecked = "never"
 var (
 	ErrInventoryReasonRequired = errors.New("a reason is required to retire an entity")
 	ErrInventoryReasonInvalid  = errors.New("a reason can only be given when retiring an entity")
+	// ErrInventoryDisabled is returned when the group has not turned the
+	// inventory on: the switch controls the feature, not only its UI.
+	ErrInventoryDisabled = errors.New("the inventory is turned off for this collection")
 	// ErrInventoryCheckedMeanwhile is returned for a conditional check when
 	// the entity was checked or changed since the client read it, and for a
 	// retire that a newer check overtook.
@@ -217,6 +220,19 @@ func validateInventoryCheck(data InventoryCheck) error {
 	return nil
 }
 
+// requireInventoryEnabled returns ErrInventoryDisabled unless group gid has
+// the inventory turned on.
+func (r *EntityRepository) requireInventoryEnabled(ctx context.Context, gid uuid.UUID) error {
+	enabled, err := r.db.Group.Query().Where(group.ID(gid)).Select(group.FieldInventoryEnabled).Bool(ctx)
+	if err != nil {
+		return err
+	}
+	if !enabled {
+		return ErrInventoryDisabled
+	}
+	return nil
+}
+
 // RecordInventory stores an inventory check of entity id by user uid and
 // returns the updated entity.
 func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uuid.UUID, data InventoryCheck) (EntityOut, error) {
@@ -237,6 +253,11 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 	}
 	condition, err := latestCheckCondition(data.IfLatestCheck)
 	if err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
+	// Outside the transaction, which must start with its write (see below).
+	if err := r.requireInventoryEnabled(ctx, gid); err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
@@ -360,6 +381,11 @@ func (r *EntityRepository) GetInventoryHistory(ctx context.Context, gid, id uuid
 			attribute.String("entity.id", id.String()),
 		))
 	defer span.End()
+
+	if err := r.requireInventoryEnabled(ctx, gid); err != nil {
+		recordSpanError(span, err)
+		return nil, err
+	}
 
 	events, err := r.db.InventoryEvent.Query().
 		Where(

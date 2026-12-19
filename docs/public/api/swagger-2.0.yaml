@@ -3780,6 +3780,10 @@ paths:
             items:
               $ref: '#/definitions/repo.InventoryEventOut'
             type: array
+        "403":
+          description: the inventory is turned off for this collection
+          schema:
+            $ref: '#/definitions/validate.ErrorResponse'
       security:
       - Bearer: []
       summary: Get inventory history
@@ -3808,6 +3812,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/repo.EntityOut'
+        "403":
+          description: the inventory is turned off for this collection
+          schema:
+            $ref: '#/definitions/validate.ErrorResponse'
         "409":
           description: the entity was checked or changed in the meantime (ifLatestCheck,
             ifUnchangedSince, or a retire overtaken by a newer check)

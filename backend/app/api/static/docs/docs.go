@@ -1018,6 +1018,12 @@ const docTemplate = `{
                                 "$ref": "#/definitions/repo.InventoryEventOut"
                             }
                         }
+                    },
+                    "403": {
+                        "description": "the inventory is turned off for this collection",
+                        "schema": {
+                            "$ref": "#/definitions/validate.ErrorResponse"
+                        }
                     }
                 }
             },
@@ -1058,6 +1064,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/repo.EntityOut"
+                        }
+                    },
+                    "403": {
+                        "description": "the inventory is turned off for this collection",
+                        "schema": {
+                            "$ref": "#/definitions/validate.ErrorResponse"
                         }
                     },
                     "409": {

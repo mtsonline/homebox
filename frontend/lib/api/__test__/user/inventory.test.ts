@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { factories } from "../factories";
+import type { UserClient } from "../../user";
+
+async function setInventory(client: UserClient, on: boolean) {
+  const { data: self } = await client.user.self();
+  const gid = self.item.defaultGroupId;
+  const { data: g } = await client.group.get(gid);
+  const { response } = await client.group.update({ name: g.name, currency: g.currency, inventoryEnabled: on }, gid);
+  expect(response.status).toBe(200);
+}
 
 describe("inventory", () => {
   test("the setting is off by default and survives updates from clients that don't send it", async () => {
@@ -22,6 +31,7 @@ describe("inventory", () => {
 
   test("checks are recorded with user and history, and drive the due filter", async () => {
     const { client } = await factories.client.singleUse();
+    await setInventory(client, true);
     const { data: self } = await client.user.self();
     const { data: types } = await client.entityTypes.getAll();
     const itemType = types.find(t => !t.isLocation)!;
@@ -60,6 +70,7 @@ describe("inventory", () => {
 
   test("retiring requires a reason and archives; sold fills the sale fields", async () => {
     const { client } = await factories.client.singleUse();
+    await setInventory(client, true);
     const { data: types } = await client.entityTypes.getAll();
     const itemType = types.find(t => !t.isLocation)!;
     const { data: item } = await client.items.create({
@@ -93,6 +104,8 @@ describe("inventory", () => {
   test("another collection's item is not found", async () => {
     const { client: a } = await factories.client.singleUse();
     const { client: b } = await factories.client.singleUse();
+    await setInventory(a, true);
+    await setInventory(b, true);
     const { data: types } = await a.entityTypes.getAll();
     const { data: item } = await a.items.create({
       name: "Private",
@@ -105,5 +118,34 @@ describe("inventory", () => {
 
     const res = await b.items.inventory.record(item.id, { status: "found" });
     expect(res.response.status).toBe(404);
+  });
+
+  test("turned off, the server refuses checks and the history but keeps them", async () => {
+    const { client } = await factories.client.singleUse();
+    await setInventory(client, true);
+    const { data: types } = await client.entityTypes.getAll();
+    const { data: item } = await client.items.create({
+      name: "Lamp",
+      description: "",
+      quantity: 1,
+      parentId: null,
+      entityTypeId: types.find(t => !t.isLocation)!.id,
+      tagIds: [],
+    });
+    expect((await client.items.inventory.record(item.id, { status: "found" })).response.status).toBe(200);
+
+    await setInventory(client, false);
+    expect((await client.items.inventory.record(item.id, { status: "missing" })).response.status).toBe(403);
+    expect((await client.items.inventory.record(item.id, { status: "retired", reason: "lost" })).response.status).toBe(
+      403
+    );
+    expect((await client.items.inventory.history(item.id)).response.status).toBe(403);
+    const { data: kept } = await client.items.get(item.id);
+    expect(kept.inventoryStatus).toBe("found");
+    expect(kept.archived).toBe(false);
+
+    await setInventory(client, true);
+    const { data: history } = await client.items.inventory.history(item.id);
+    expect(history).toHaveLength(1);
   });
 });

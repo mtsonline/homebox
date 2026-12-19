@@ -26,6 +26,7 @@ func newInventoryFixture(t *testing.T) inventoryFixture {
 	ctx := context.Background()
 	g, err := tRepos.Groups.GroupCreate(ctx, "inventory-"+uuid.NewString(), uuid.Nil)
 	require.NoError(t, err)
+	require.NoError(t, tClient.Group.UpdateOneID(g.ID).SetInventoryEnabled(true).Exec(ctx))
 	et, err := tRepos.EntityTypes.GetDefault(ctx, g.ID, false)
 	require.NoError(t, err)
 	return inventoryFixture{gid: g.ID, itemTy: et.ID}
@@ -52,7 +53,7 @@ func TestInventory_NeverInventoriedByDefault(t *testing.T) {
 	assert.Nil(t, e.InventoryStatus)
 	assert.Nil(t, e.LastInventoriedBy)
 
-	g, err := tRepos.Groups.GroupByID(context.Background(), f.gid)
+	g, err := tRepos.Groups.GroupCreate(context.Background(), "inventory-default-"+uuid.NewString(), uuid.Nil)
 	require.NoError(t, err)
 	assert.False(t, g.InventoryEnabled, "the feature is opt-in")
 }
@@ -453,4 +454,32 @@ func TestInventory_ConditionalCheckClockBehind(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, InventoryStatusFound, *got.InventoryStatus)
 	assert.WithinDuration(t, future, *got.LastInventoriedAt, time.Millisecond)
+}
+
+// The switch turns the feature off on the server too, not only in the UI.
+func TestInventory_DisabledCollectionIsRefused(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Lamp")
+	_, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+
+	require.NoError(t, tClient.Group.UpdateOneID(f.gid).SetInventoryEnabled(false).Exec(ctx))
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusMissing})
+	require.ErrorIs(t, err, ErrInventoryDisabled)
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusRetired, Reason: "lost"})
+	require.ErrorIs(t, err, ErrInventoryDisabled)
+	_, err = tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.ErrorIs(t, err, ErrInventoryDisabled)
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.False(t, got.Archived)
+	assert.Equal(t, InventoryStatusFound, *got.InventoryStatus, "recorded data is kept")
+
+	// Turned on again, the history is still there.
+	require.NoError(t, tClient.Group.UpdateOneID(f.gid).SetInventoryEnabled(true).Exec(ctx))
+	h, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Len(t, h, 1)
 }

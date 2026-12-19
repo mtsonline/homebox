@@ -691,6 +691,12 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/repo.InventoryEventOut"
+        "403":
+          description: the inventory is turned off for this collection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/validate.ErrorResponse"
     post:
       security:
         - Bearer: []
@@ -721,6 +727,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/repo.EntityOut"
+        "403":
+          description: the inventory is turned off for this collection
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/validate.ErrorResponse"
         "409":
           description: the entity was checked or changed in the meantime (ifLatestCheck,
             ifUnchangedSince, or a retire overtaken by a newer check)
