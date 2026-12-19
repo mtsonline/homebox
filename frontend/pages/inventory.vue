@@ -93,8 +93,10 @@
     formScanBusy.value = true;
     formScanError.value = null;
     try {
-      const { target, entity } = await resolve(raw);
-      if (target.kind === "not_countable") {
+      const { target, entity, failed } = await resolve(raw);
+      if (failed) {
+        formScanError.value = t("inventory.scan.lookup_failed");
+      } else if (target.kind === "not_countable") {
         formScanError.value = t("inventory.scan.not_countable");
       } else if (!entity) {
         formScanError.value = t("inventory.scan.not_found");
@@ -156,6 +158,8 @@
   const announcement = ref("");
   const busy = ref(false);
   const finished = ref(false);
+  /** Changes with each (re)loaded run; answers for an earlier run are ignored. */
+  let runGeneration = 0;
 
   const openItems = computed(() => items.value.filter(i => !results.value[i.id]));
   const doneList = computed(() => Object.values(results.value));
@@ -180,6 +184,7 @@
 
   async function loadRun() {
     if (!running.value) return;
+    const generation = ++runGeneration;
     loading.value = true;
     finished.value = false;
     results.value = {};
@@ -210,6 +215,7 @@
       if (dueBefore) query.inventoryDueBefore = dueBefore;
       if (runDue.value === "missing") query.inventoryStatus = ["missing"];
       const res = await api.items.getAll(query);
+      if (generation !== runGeneration) return;
       if (res.error || !res.data) {
         toast.error(t("inventory.toast.load_failed"));
         items.value = [];
@@ -217,7 +223,7 @@
       }
       items.value = res.data.items;
     } finally {
-      loading.value = false;
+      if (generation === runGeneration) loading.value = false;
     }
   }
 
@@ -227,6 +233,7 @@
       if (running.value) {
         void loadRun();
       } else {
+        runGeneration++;
         items.value = [];
         results.value = {};
         finished.value = false;
@@ -248,7 +255,10 @@
     check: InventoryCheck,
     opts: { silent?: boolean } = {}
   ): Promise<EntityOut | null> {
+    const generation = runGeneration;
     const res = await api.items.inventory.record(entity.id, check);
+    // Saved, but the run it belongs to was left or replaced meanwhile.
+    if (generation !== runGeneration) return null;
     if (res.error || !res.data) {
       toast.error(t("inventory.toast.record_failed", { name: entity.name }));
       return null;
@@ -350,7 +360,13 @@
     if (!raw.trim() || busy.value) return;
     busy.value = true;
     try {
-      const { target, entity } = await resolve(raw);
+      const generation = runGeneration;
+      const { target, entity, failed } = await resolve(raw);
+      if (generation !== runGeneration) return;
+      if (failed) {
+        scanResult("error", t("inventory.scan.lookup_failed"));
+        return;
+      }
       if (target.kind === "not_countable") {
         scanResult("error", t("inventory.scan.not_countable"));
         return;
@@ -376,6 +392,7 @@
       // they show up in the done list but don't change the progress.
       const inList = items.value.some(i => i.id === entity.id);
       const out = await record(entity, { status: "found" }, { silent: true });
+      if (generation !== runGeneration) return;
       if (!out) {
         scanResult("error", t("inventory.toast.record_failed", { name: entity.name }));
         return;
@@ -401,24 +418,44 @@
   // Finishing
 
   async function finish() {
-    const rest = [...openItems.value];
-    if (rest.length > 0) {
-      const { isCanceled } = await confirm.open(
-        t("inventory.finish.confirm_missing", { count: rest.length }, rest.length)
-      );
-      if (isCanceled) return;
-      busy.value = true;
-      try {
-        for (const item of rest) {
-          await record(item, { status: "missing" }, { silent: true });
+    if (busy.value) return;
+    // No scans while the question is open: an item checked meanwhile would
+    // otherwise be marked missing from the list taken here.
+    busy.value = true;
+    try {
+      const generation = runGeneration;
+      const count = openItems.value.length;
+      if (count > 0) {
+        const { isCanceled } = await confirm.open(t("inventory.finish.confirm_missing", { count }, count));
+        if (isCanceled || generation !== runGeneration) return;
+        const failed: string[] = [];
+        // Still unchecked at this point (the list can have changed while the
+        // question was open).
+        for (const item of [...openItems.value]) {
+          if (results.value[item.id]) continue;
+          const out = await record(item, { status: "missing" }, { silent: true });
+          if (generation !== runGeneration) return;
+          if (!out) failed.push(item.name);
         }
-      } finally {
-        busy.value = false;
+        if (failed.length > 0) {
+          // The run stays open: the failed items are still in the list and
+          // "Finish" can be pressed again.
+          const msg = t(
+            "inventory.finish.some_failed",
+            { count: failed.length, names: failed.join(", ") },
+            failed.length
+          );
+          toast.error(msg);
+          announce(msg);
+          return;
+        }
       }
+      runScanner.value?.stopCamera();
+      finished.value = true;
+      announce(t("inventory.finish.done"));
+    } finally {
+      busy.value = false;
     }
-    runScanner.value?.stopCamera();
-    finished.value = true;
-    announce(t("inventory.finish.done"));
   }
 
   const summaryHeading = ref<HTMLElement | null>(null);

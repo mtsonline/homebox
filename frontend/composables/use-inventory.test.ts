@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inventoryDueBefore, locationWithDescendants, parseScannedCode } from "./use-inventory";
+import { inventoryDueBefore, locationWithDescendants, parseScannedCode, subtractMonths } from "./use-inventory";
 
 const ID = "0b7e6c1e-3c8a-4f4e-9d0e-6c2f1a7b9e01";
 
@@ -89,5 +89,24 @@ describe("inventoryDueBefore", () => {
     expect(inventoryDueBefore("never", undefined, now)).toBe("1970-01-01");
     expect(inventoryDueBefore("custom", "2026-06-01", now)).toBe("2026-06-01");
     expect(inventoryDueBefore("3", undefined, now)!.slice(0, 7)).toBe("2026-09");
+  });
+});
+
+describe("subtractMonths", () => {
+  const ymd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  test("month end clamps to the shorter month", () => {
+    expect(ymd(subtractMonths(new Date(2026, 2, 31, 12), 1))).toBe("2026-02-28");
+    expect(ymd(subtractMonths(new Date(2028, 2, 31, 12), 1))).toBe("2028-02-29");
+    expect(ymd(subtractMonths(new Date(2026, 4, 31, 12), 1))).toBe("2026-04-30");
+  });
+  test("other days and year boundaries", () => {
+    expect(ymd(subtractMonths(new Date(2026, 2, 15, 12), 1))).toBe("2026-02-15");
+    expect(ymd(subtractMonths(new Date(2026, 0, 31, 12), 3))).toBe("2025-10-31");
+    expect(ymd(subtractMonths(new Date(2026, 11, 31, 12), 12))).toBe("2025-12-31");
+  });
+  test("an item checked on 1 March is not due on 31 March (one month)", () => {
+    const due = inventoryDueBefore("1", undefined, new Date(2026, 2, 31, 12))!;
+    expect(new Date(2026, 2, 1, 12).toISOString() > due).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { computed } from "vue";
 import type { EntityOut, EntitySummary, InventoryCheck, TreeItem } from "~~/lib/api/types/data-contracts";
-import { matchHomeboxLink, normalizeExternalCode, useExternalCodes } from "./use-external-codes";
+import { matchHomeboxLink, normalizeExternalCode } from "./use-external-codes";
 
 export type InventoryStatus = "found" | "missing" | "retired";
 export type InventoryReason = NonNullable<InventoryCheck["reason"]>;
@@ -34,12 +34,24 @@ export function inventoryDueBefore(due: InventoryDue, customDate?: string, now =
       return NEVER_INVENTORIED_BEFORE;
     case "custom":
       return customDate || undefined;
-    default: {
-      const d = new Date(now);
-      d.setMonth(d.getMonth() - Number(due));
-      return d.toISOString();
-    }
+    default:
+      return subtractMonths(now, Number(due)).toISOString();
   }
+}
+
+/**
+ * The same day and time `months` months earlier, on the target month's last
+ * day when it is shorter (31 March minus one month is 28/29 February, not
+ * 3 March).
+ */
+export function subtractMonths(from: Date, months: number): Date {
+  const d = new Date(from);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - months);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, lastDay));
+  return d;
 }
 
 /** IDs of a location and all locations below it in the tree. */
@@ -118,26 +130,41 @@ export function useInventory() {
 
   const enabled = computed(() => selectedCollection.value?.inventoryEnabled === true);
 
-  /** Resolves a scanned code to an entity, or null when nothing matches. */
-  async function resolve(raw: string): Promise<{ target: ScannedTarget; entity: EntityOut | EntitySummary | null }> {
+  /**
+   * Resolves a scanned code to an entity, or null when nothing matches.
+   * `failed` means the lookup itself failed (network or server error), so
+   * whether something matches is unknown.
+   */
+  async function resolve(
+    raw: string
+  ): Promise<{ target: ScannedTarget; entity: EntityOut | EntitySummary | null; failed?: boolean }> {
     const target = parseScannedCode(raw, externalCodes.enabled.value);
+    const failed = { target, entity: null, failed: true };
 
-    switch (target.kind) {
-      case "entity": {
-        const res = await api.items.get(target.id);
-        return { target, entity: !res.error && res.data ? res.data : null };
+    try {
+      switch (target.kind) {
+        case "entity": {
+          const res = await api.items.get(target.id);
+          if (res.error && res.status >= 500) return failed;
+          return { target, entity: !res.error && res.data ? res.data : null };
+        }
+        case "asset": {
+          const res = await api.assets.get(target.assetId);
+          if (res.error && res.status >= 500) return failed;
+          const items = res.data?.items ?? [];
+          return { target, entity: !res.error && items.length === 1 ? items[0]! : null };
+        }
+        case "external": {
+          const res = await externalCodes.lookup(target.code);
+          if (res.status === "error") return failed;
+          return { target, entity: res.status === "found" ? res.entity : null };
+        }
+        default:
+          return { target, entity: null };
       }
-      case "asset": {
-        const res = await api.assets.get(target.assetId);
-        const items = res.data?.items ?? [];
-        return { target, entity: !res.error && items.length === 1 ? items[0]! : null };
-      }
-      case "external": {
-        const res = await externalCodes.lookup(target.code);
-        return { target, entity: res.status === "found" ? res.entity : null };
-      }
-      default:
-        return { target, entity: null };
+    } catch (err) {
+      console.error("inventory lookup failed", err);
+      return failed;
     }
   }
 

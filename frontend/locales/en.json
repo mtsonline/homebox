@@ -1006,6 +1006,8 @@
             "deleted_user": "Deleted user",
             "hide_history": "Hide history",
             "history": "Inventory history",
+            "history_failed": "Couldn't load the history.",
+            "history_retry": "Try again",
             "last_checked": "Last checked {date}",
             "last_checked_by": "Last checked {date} by {name}",
             "mark_found": "Mark as present now",
@@ -1036,7 +1038,8 @@
             "button": "Finish inventory",
             "confirm_missing": "Mark the remaining item as missing? | Mark the {count} remaining items as missing?",
             "done": "Inventory finished.",
-            "hint": "Items not checked yet ({count}) will be marked as missing."
+            "hint": "Items not checked yet ({count}) will be marked as missing.",
+            "some_failed": "{names} could not be marked as missing. The inventory stays open; try Finish again. | {count} items could not be marked as missing: {names}. The inventory stays open; try Finish again."
         },
         "last_checked": "Last checked",
         "list": {
@@ -1070,6 +1073,7 @@
         "retire": {
             "description": "The item is archived and kept with its history. Choose why it is gone.",
             "note": "Comment (optional)",
+            "note_too_long": "The comment is too long: at most {max} bytes are stored (fewer characters for text with accents or other non-ASCII letters).",
             "reason": "Reason",
             "submit": "Retire",
             "title": "Retire “{name}”"
@@ -1082,6 +1086,7 @@
             "code_submit": "Check",
             "here": "You are at: {location}",
             "here_unknown": "Scan a location label to set where you are.",
+            "lookup_failed": "Couldn't look up this code right now. Please scan it again.",
             "not_countable": "This is a tag label, not an item or location.",
             "not_found": "No item or location has this code.",
             "sound": "Beep after each scan",

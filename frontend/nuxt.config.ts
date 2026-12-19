@@ -76,6 +76,13 @@ export default defineNuxtConfig({
           method: "GET",
         },
         {
+          // Inventory history names who checked what: not in the shared cache
+          // either (another account in the same browser could read it offline).
+          urlPattern: /\/api\/v\d+\/entities\/[^/]+\/inventory/,
+          handler: "NetworkOnly",
+          method: "GET",
+        },
+        {
           urlPattern: /\/api\/v\d+/,
           handler: "NetworkFirst",
           method: "GET",

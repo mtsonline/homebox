@@ -38,6 +38,14 @@
 
       <div v-if="showHistory" :id="historyId">
         <p v-if="historyLoading" class="text-sm text-muted-foreground">{{ $t("global.loading") }}</p>
+        <div
+          v-else-if="historyFailed"
+          role="alert"
+          class="flex flex-wrap items-center gap-2 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-foreground [.theme-coffee_&]:text-destructive"
+        >
+          <span>{{ $t("inventory.card.history_failed") }}</span>
+          <Button size="sm" variant="outline" @click="loadHistory">{{ $t("inventory.card.history_retry") }}</Button>
+        </div>
         <p v-else-if="history.length === 0" class="text-sm text-muted-foreground">
           {{ $t("inventory.card.no_history") }}
         </p>
@@ -113,6 +121,8 @@
   const showHistory = ref(false);
   const historyLoading = ref(false);
   const history = ref<InventoryEventOut[]>([]);
+  // A failed request is not an empty history.
+  const historyFailed = ref(false);
 
   function statusVariant(s: string) {
     return s === "found" ? "default" : s === "missing" ? "destructive" : "secondary";
@@ -120,9 +130,19 @@
 
   async function loadHistory() {
     historyLoading.value = true;
+    historyFailed.value = false;
     try {
       const res = await api.items.inventory.history(props.entity.id);
-      history.value = res.error || !res.data ? [] : res.data;
+      if (res.error || !res.data) {
+        historyFailed.value = true;
+        history.value = [];
+      } else {
+        history.value = res.data;
+      }
+    } catch (err) {
+      console.error("loading the inventory history failed", err);
+      historyFailed.value = true;
+      history.value = [];
     } finally {
       historyLoading.value = false;
     }

@@ -44,6 +44,13 @@
         </div>
 
         <FormTextArea v-model="note" :label="t('inventory.retire.note')" :max-length="INVENTORY_NOTE_MAX_LENGTH" />
+        <p
+          v-if="noteTooLong"
+          role="alert"
+          class="rounded-md border border-destructive bg-destructive/10 px-2 py-1 text-sm text-foreground [.theme-coffee_&]:text-destructive"
+        >
+          {{ t("inventory.retire.note_too_long", { max: INVENTORY_NOTE_MAX_LENGTH }) }}
+        </p>
 
         <DialogFooter>
           <Button type="button" variant="ghost" @click="closeDialog(DialogID.InventoryRetire)">
@@ -59,7 +66,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ref } from "vue";
+  import { ref, watch } from "vue";
   import { useI18n } from "vue-i18n";
   import { DialogID, useDialog } from "@/components/ui/dialog-provider/utils";
   import {
@@ -76,6 +83,7 @@
   import FormTextArea from "~/components/Form/TextArea.vue";
   import { INVENTORY_NOTE_MAX_LENGTH, INVENTORY_REASONS, type InventoryReason } from "~/composables/use-inventory";
   import { toDateOnlyString } from "~/lib/datelib/dateOnly";
+  import { utf8Length } from "@/lib/utils";
 
   const { t } = useI18n();
   const { closeDialog, registerOpenDialogCallback } = useDialog();
@@ -87,12 +95,19 @@
   const soldDate = ref("");
   const soldTo = ref("");
   const soldPrice = ref<string | number>("");
+  // Shown after a submit with a note the server would refuse; the dialog
+  // stays open so the note can be shortened.
+  const noteTooLong = ref(false);
+  watch(note, () => {
+    noteTooLong.value = false;
+  });
 
   onMounted(() => {
     const cleanup = registerOpenDialogCallback(DialogID.InventoryRetire, params => {
       entity.value = params.entity;
       reason.value = "";
       note.value = "";
+      noteTooLong.value = false;
       soldDate.value = toDateOnlyString(new Date());
       soldTo.value = "";
       soldPrice.value = "";
@@ -102,6 +117,10 @@
 
   function submit() {
     if (!reason.value) return;
+    if (utf8Length(note.value.trim()) > INVENTORY_NOTE_MAX_LENGTH) {
+      noteTooLong.value = true;
+      return;
+    }
     const sold = reason.value === "sold";
     const price = Number(soldPrice.value);
     closeDialog(DialogID.InventoryRetire, {
