@@ -1423,6 +1423,14 @@ export interface GroupUpdate {
 }
 
 export interface InventoryCheck {
+  /**
+   * IfLatestCheck makes the check conditional: it is only recorded
+   * while the entity's latest check is still the one the client saw,
+   * given as its lastInventoriedAt (RFC 3339) or "never". Otherwise the
+   * request fails with 409 and nothing is changed. Empty records the
+   * check unconditionally.
+   */
+  ifLatestCheck?: string | null;
   /** @maxLength 1000 */
   note?: string | null;
   /** Reason is required for status retired and must be empty otherwise. */

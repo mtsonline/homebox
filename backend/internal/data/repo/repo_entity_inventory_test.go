@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/types"
 	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
@@ -307,4 +309,81 @@ func TestInventory_OlderCheckDoesNotReplaceLatest(t *testing.T) {
 	hist, err := tRepos.Entities.GetInventoryHistory(ctx, f.gid, e.ID)
 	require.NoError(t, err)
 	assert.Len(t, hist, 2, "both checks are in the history")
+}
+
+// latestAsClient returns the entity's lastInventoriedAt the way a client
+// sends it back: from the JSON response.
+func latestAsClient(t *testing.T, e EntityOut) string {
+	t.Helper()
+	if e.LastInventoriedAt == nil {
+		return InventoryNeverChecked
+	}
+	raw, err := json.Marshal(e.LastInventoriedAt)
+	require.NoError(t, err)
+	var s string
+	require.NoError(t, json.Unmarshal(raw, &s))
+	return s
+}
+
+func inventoryEventCount(t *testing.T, id uuid.UUID) int {
+	t.Helper()
+	n, err := tClient.InventoryEvent.Query().Where(inventoryevent.EntityID(id)).Count(context.Background())
+	require.NoError(t, err)
+	return n
+}
+
+// A conditional check is only recorded while the latest check is still the
+// one the client saw; otherwise nothing changes.
+func TestInventory_ConditionalCheck(t *testing.T) {
+	ctx := context.Background()
+	f := newInventoryFixture(t)
+	e := f.item(t, "Drill")
+
+	// Never checked: "never" matches once.
+	seen := latestAsClient(t, e)
+	first, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusMissing, IfLatestCheck: seen})
+	require.NoError(t, err)
+	require.NotNil(t, first.InventoryStatus)
+	assert.Equal(t, InventoryStatusMissing, *first.InventoryStatus)
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusMissing, IfLatestCheck: seen})
+	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
+	assert.Equal(t, 1, inventoryEventCount(t, e.ID))
+
+	// The time from the response matches the stored check.
+	seen = latestAsClient(t, first)
+	time.Sleep(5 * time.Millisecond)
+	second, err := tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusFound, IfLatestCheck: seen})
+	require.NoError(t, err)
+
+	// Someone checks it again; the earlier time no longer matches.
+	time.Sleep(5 * time.Millisecond)
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID, InventoryCheck{Status: InventoryStatusFound})
+	require.NoError(t, err)
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusMissing, IfLatestCheck: latestAsClient(t, second)})
+	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
+	got, err := tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.Equal(t, InventoryStatusFound, *got.InventoryStatus, "the refused check changed nothing")
+	assert.Equal(t, 3, inventoryEventCount(t, e.ID))
+
+	// A refused retire does not archive the entity either.
+	_, err = tRepos.Entities.RecordInventory(ctx, f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusRetired, Reason: "lost", IfLatestCheck: InventoryNeverChecked})
+	require.ErrorIs(t, err, ErrInventoryCheckedMeanwhile)
+	got, err = tRepos.Entities.GetOneByGroup(ctx, f.gid, e.ID)
+	require.NoError(t, err)
+	assert.False(t, got.Archived)
+}
+
+func TestInventory_ConditionalCheckInvalidValue(t *testing.T) {
+	f := newInventoryFixture(t)
+	e := f.item(t, "Saw")
+	_, err := tRepos.Entities.RecordInventory(context.Background(), f.gid, tUser.ID, e.ID,
+		InventoryCheck{Status: InventoryStatusFound, IfLatestCheck: "yesterday"})
+	requireFieldError(t, err, "ifLatestCheck")
+	assert.Equal(t, 0, inventoryEventCount(t, e.ID))
 }

@@ -1059,6 +1059,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/repo.EntityOut"
                         }
+                    },
+                    "409": {
+                        "description": "ifLatestCheck was given and the entity was checked again in the meantime",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             }
@@ -7004,6 +7010,12 @@ const docTemplate = `{
                 "status"
             ],
             "properties": {
+                "ifLatestCheck": {
+                    "description": "IfLatestCheck makes the check conditional: it is only recorded\nwhile the entity's latest check is still the one the client saw,\ngiven as its lastInventoriedAt (RFC 3339) or \"never\". Otherwise the\nrequest fails with 409 and nothing is changed. Empty records the\ncheck unconditionally.",
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "note": {
                     "type": "string",
                     "maxLength": 1000,

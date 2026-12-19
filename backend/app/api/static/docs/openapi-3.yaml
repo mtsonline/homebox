@@ -721,6 +721,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/repo.EntityOut"
+        "409":
+          description: ifLatestCheck was given and the entity was checked again in the
+            meantime
+          content:
+            application/json:
+              schema:
+                type: string
   "/v1/entities/{id}/maintenance":
     get:
       security:
@@ -4756,6 +4763,16 @@ components:
       required:
         - status
       properties:
+        ifLatestCheck:
+          description: |-
+            IfLatestCheck makes the check conditional: it is only recorded
+            while the entity's latest check is still the one the client saw,
+            given as its lastInventoriedAt (RFC 3339) or "never". Otherwise the
+            request fails with 409 and nothing is changed. Empty records the
+            check unconditionally.
+          type: string
+          x-omitempty: true
+          nullable: true
         note:
           type: string
           maxLength: 1000

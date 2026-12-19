@@ -65,6 +65,12 @@ type (
 		SoldDate  types.Date `json:"soldDate"  extensions:"x-nullable,x-omitempty"`
 		SoldTo    string     `json:"soldTo"    validate:"max=255"                  extensions:"x-nullable,x-omitempty"`
 		SoldPrice float64    `json:"soldPrice" validate:"min=0"                    extensions:"x-nullable,x-omitempty"`
+		// IfLatestCheck makes the check conditional: it is only recorded
+		// while the entity's latest check is still the one the client saw,
+		// given as its lastInventoriedAt (RFC 3339) or "never". Otherwise the
+		// request fails with 409 and nothing is changed. Empty records the
+		// check unconditionally.
+		IfLatestCheck string `json:"ifLatestCheck" extensions:"x-nullable,x-omitempty"`
 	}
 
 	InventoryEventOut struct {
@@ -77,10 +83,35 @@ type (
 	}
 )
 
+// InventoryNeverChecked is the IfLatestCheck value for an entity without checks.
+const InventoryNeverChecked = "never"
+
 var (
 	ErrInventoryReasonRequired = errors.New("a reason is required to retire an entity")
 	ErrInventoryReasonInvalid  = errors.New("a reason can only be given when retiring an entity")
+	// ErrInventoryCheckedMeanwhile is returned for a conditional check when
+	// the entity was checked again after the time the client gave.
+	ErrInventoryCheckedMeanwhile = errors.New("the entity was checked again in the meantime")
 )
+
+// latestCheckCondition returns the predicate for IfLatestCheck, or nil for an
+// unconditional check.
+func latestCheckCondition(v string) (predicate.Entity, error) {
+	switch v {
+	case "":
+		return nil, nil
+	case InventoryNeverChecked:
+		return entity.LastInventoriedAtIsNil(), nil
+	}
+	t, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return nil, validate.NewFieldErrors(validate.NewFieldError("ifLatestCheck", `must be an RFC 3339 time or "never"`))
+	}
+	// Not newer than the check the client saw. A check of the same entity
+	// can't be older than its latest check (see RecordInventory), so this
+	// only lets the request through while that check is still the latest.
+	return entity.Or(entity.LastInventoriedAtIsNil(), entity.LastInventoriedAtLTE(t)), nil
+}
 
 func mapInventoryUser(u *ent.User) *InventoryUser {
 	if u == nil {
@@ -198,6 +229,11 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
+	condition, err := latestCheckCondition(data.IfLatestCheck)
+	if err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
 
 	tx, err := r.db.Tx(ctx)
 	if err != nil {
@@ -206,16 +242,46 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Not found (also for another group's entity) maps to 404.
-	if _, err := tx.Entity.Query().
-		Where(entity.ID(id), entity.HasGroupWith(group.ID(gid))).
-		OnlyID(ctx); err != nil {
+	now := time.Now()
+	status := entity.InventoryStatus(data.Status)
+
+	// The transaction writes first. On SQLite a transaction that reads
+	// before its first write can't wait for another writer and fails with
+	// SQLITE_BUSY; on Postgres the UPDATE locks the row, so an overlapping
+	// check is evaluated after this one commits and sees its result.
+	//
+	// The latest-check fields follow the newest check: a check that started
+	// earlier but commits later must not replace a newer one. A conditional
+	// check (IfLatestCheck) is only recorded while its condition holds.
+	latest := entity.Or(entity.LastInventoriedAtIsNil(), entity.LastInventoriedAtLTE(now))
+	if condition != nil {
+		latest = condition
+	}
+	n, err := tx.Entity.Update().
+		Where(entity.ID(id), entity.HasGroupWith(group.ID(gid)), latest).
+		SetLastInventoriedAt(now).
+		SetLastInventoriedByID(uid).
+		SetInventoryStatus(status).
+		Save(ctx)
+	if err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
-
-	now := time.Now()
-	status := entity.InventoryStatus(data.Status)
+	if n == 0 {
+		// Not found (also for another group's entity) maps to 404.
+		if _, err := tx.Entity.Query().
+			Where(entity.ID(id), entity.HasGroupWith(group.ID(gid))).
+			OnlyID(ctx); err != nil {
+			recordSpanError(span, err)
+			return EntityOut{}, err
+		}
+		if condition != nil {
+			recordSpanError(span, ErrInventoryCheckedMeanwhile)
+			return EntityOut{}, ErrInventoryCheckedMeanwhile
+		}
+		// Unconditional and a newer check exists: keep it as the latest,
+		// still record this one in the history.
+	}
 
 	ev := tx.InventoryEvent.Create().
 		SetEntityID(id).
@@ -228,19 +294,6 @@ func (r *EntityRepository) RecordInventory(ctx context.Context, gid, uid, id uui
 		ev.SetReason(inventoryevent.Reason(data.Reason))
 	}
 	if _, err := ev.Save(ctx); err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
-	}
-
-	// The latest-check fields follow the newest check: a check that started
-	// earlier but commits later (overlapping requests) must not replace a
-	// newer one. The condition is evaluated against the committed row.
-	if err := tx.Entity.Update().
-		Where(entity.ID(id), entity.Or(entity.LastInventoriedAtIsNil(), entity.LastInventoriedAtLTE(now))).
-		SetLastInventoriedAt(now).
-		SetLastInventoriedByID(uid).
-		SetInventoryStatus(status).
-		Exec(ctx); err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}

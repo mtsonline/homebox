@@ -1,12 +1,14 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/hay-kot/httpkit/errchain"
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
+	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 	"github.com/sysadminsmedia/homebox/backend/internal/web/adapters"
 	"go.opentelemetry.io/otel/attribute"
 )
@@ -20,6 +22,7 @@ import (
 //	@Param			id		path		string				true	"Entity ID"
 //	@Param			payload	body		repo.InventoryCheck	true	"Inventory check"
 //	@Success		200		{object}	repo.EntityOut
+//	@Failure		409		{string}	string	"ifLatestCheck was given and the entity was checked again in the meantime"
 //	@Router			/v1/entities/{id}/inventory [POST]
 //	@Security		Bearer
 func (ctrl *V1Controller) HandleInventoryRecord() errchain.HandlerFunc {
@@ -33,6 +36,9 @@ func (ctrl *V1Controller) HandleInventoryRecord() errchain.HandlerFunc {
 		out, err := ctrl.repo.Entities.RecordInventory(auth, auth.GID, auth.UID, id, body)
 		if err != nil {
 			recordCtrlSpanError(span, err)
+			if errors.Is(err, repo.ErrInventoryCheckedMeanwhile) {
+				return out, validate.NewRequestError(err, http.StatusConflict)
+			}
 		}
 		return out, err
 	}
