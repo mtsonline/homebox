@@ -1,8 +1,13 @@
 package services
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"testing"
+	"time"
+
+	"gocloud.dev/blob"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -67,4 +72,90 @@ func TestExportRoundTripInventory(t *testing.T) {
 	for _, ev := range events {
 		assert.Nil(t, ev.UserID)
 	}
+}
+
+// The archive itself holds no recorder IDs (not only the import clears them).
+func TestExportInventory_NoRecorderIDsInArchive(t *testing.T) {
+	ctx := context.Background()
+	src, err := tRepos.Groups.GroupCreate(ctx, "export-inv-ids-"+uuid.NewString()[:4], uuid.Nil)
+	require.NoError(t, err)
+	itemET, err := tRepos.EntityTypes.GetDefault(ctx, src.ID, false)
+	require.NoError(t, err)
+	item, err := tRepos.Entities.Create(ctx, src.ID, repo.EntityCreate{Name: "Ladder", EntityTypeID: itemET.ID})
+	require.NoError(t, err)
+	_, err = tRepos.Entities.RecordInventory(ctx, src.ID, tUser.ID, item.ID, repo.InventoryCheck{Status: repo.InventoryStatusFound})
+	require.NoError(t, err)
+
+	expRow, err := tRepos.Exports.Create(ctx, src.ID)
+	require.NoError(t, err)
+	artifactPath, _, err := tSvc.Exports.buildArtifact(ctx, expRow.ID, src.ID)
+	require.NoError(t, err)
+
+	att := tSvc.Exports.repos.Attachments
+	bk, err := blob.OpenBucket(ctx, att.GetConnString())
+	require.NoError(t, err)
+	defer func() { _ = bk.Close() }()
+	raw, err := bk.ReadAll(ctx, att.GetFullPath(artifactPath))
+	require.NoError(t, err)
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	require.NoError(t, err)
+	seen := 0
+	for _, f := range zr.File {
+		if f.Name != "entities.json" && f.Name != "inventory_events.json" {
+			continue
+		}
+		seen++
+		rc, err := f.Open()
+		require.NoError(t, err)
+		var b bytes.Buffer
+		_, err = b.ReadFrom(rc)
+		require.NoError(t, err)
+		_ = rc.Close()
+		assert.NotContains(t, b.String(), tUser.ID.String(), "%s contains the recorder's ID", f.Name)
+	}
+	assert.Equal(t, 2, seen)
+}
+
+// A restore derives the latest-check fields from the restored history, so a
+// check that the entity dump missed still counts.
+func TestRebuildLatestInventory(t *testing.T) {
+	ctx := context.Background()
+	g, err := tRepos.Groups.GroupCreate(ctx, "inv-rebuild-"+uuid.NewString()[:4], uuid.Nil)
+	require.NoError(t, err)
+	itemET, err := tRepos.EntityTypes.GetDefault(ctx, g.ID, false)
+	require.NoError(t, err)
+	item, err := tRepos.Entities.Create(ctx, g.ID, repo.EntityCreate{Name: "Ladder", EntityTypeID: itemET.ID})
+	require.NoError(t, err)
+	_, err = tRepos.Entities.RecordInventory(ctx, g.ID, tUser.ID, item.ID, repo.InventoryCheck{Status: repo.InventoryStatusMissing})
+	require.NoError(t, err)
+	// As if the entity row came from before the check.
+	require.NoError(t, tClient.Entity.UpdateOneID(item.ID).ClearLastInventoriedAt().ClearInventoryStatus().ClearLastInventoriedBy().Exec(ctx))
+
+	require.NoError(t, rebuildLatestInventory(ctx, tSvc.Exports.db.Sql(), tSvc.Exports.dialect, g.ID))
+	got, err := tClient.Entity.Get(ctx, item.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.InventoryStatus)
+	assert.Equal(t, entity.InventoryStatusMissing, *got.InventoryStatus)
+	require.NotNil(t, got.LastInventoriedAt)
+	assert.WithinDuration(t, time.Now(), *got.LastInventoriedAt, time.Minute)
+}
+
+// Checks on the seeded locations make a collection not empty for a restore.
+func TestIsGroupReadyForImport_InventoryChecks(t *testing.T) {
+	ctx := context.Background()
+	g, err := tRepos.Groups.GroupCreate(ctx, "inv-ready-"+uuid.NewString()[:4], uuid.Nil)
+	require.NoError(t, err)
+	locET, err := tRepos.EntityTypes.GetDefault(ctx, g.ID, true)
+	require.NoError(t, err)
+	loc, err := tRepos.Entities.Create(ctx, g.ID, repo.EntityCreate{Name: "Garage", EntityTypeID: locET.ID})
+	require.NoError(t, err)
+	ready, err := tSvc.Exports.IsGroupReadyForImport(ctx, g.ID)
+	require.NoError(t, err)
+	require.True(t, ready, "a single location is like the seeded ones")
+
+	_, err = tRepos.Entities.RecordInventory(ctx, g.ID, tUser.ID, loc.ID, repo.InventoryCheck{Status: repo.InventoryStatusFound})
+	require.NoError(t, err)
+	ready, err = tSvc.Exports.IsGroupReadyForImport(ctx, g.ID)
+	require.NoError(t, err)
+	assert.False(t, ready, "a restore would delete the recorded checks")
 }

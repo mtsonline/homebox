@@ -27,6 +27,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytemplate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytype"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/notifier"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/tag"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
@@ -332,6 +333,18 @@ func (s *ExportService) IsGroupReadyForImport(ctx context.Context, gid uuid.UUID
 		return false, nil
 	}
 
+	// Checks recorded on the seeded locations are the members' work: the
+	// restore would delete them.
+	checks, err := s.db.InventoryEvent.Query().Where(
+		inventoryevent.HasEntityWith(entity.HasGroupWith(group.ID(gid))),
+	).Count(ctx)
+	if err != nil {
+		return false, err
+	}
+	if checks > 0 {
+		return false, nil
+	}
+
 	tags, err := s.db.Tag.Query().Where(tag.HasGroupWith(group.ID(gid))).Count(ctx)
 	if err != nil {
 		return false, err
@@ -433,6 +446,15 @@ func (s *ExportService) buildArtifact(ctx context.Context, exportID, gid uuid.UU
 			if err != nil {
 				_ = zw.Close()
 				return "", 0, fmt.Errorf("dump %s: %w", spec.name, err)
+			}
+			// Columns the import clears (such as who recorded a check) don't
+			// go into the archive either.
+			for _, row := range rows {
+				for _, col := range spec.nullCols {
+					if _, ok := row[col]; ok {
+						row[col] = nil
+					}
+				}
 			}
 		}
 		counts[spec.name] = len(rows)
@@ -902,6 +924,9 @@ func (s *ExportService) runImport(ctx context.Context, gid, userID, importID uui
 	idMap, err := s.replayImportRows(ctx, tx, zr, gid, userID, mf.GroupID)
 	if err != nil {
 		return err
+	}
+	if err := rebuildLatestInventory(ctx, tx, s.dialect, gid); err != nil {
+		return fmt.Errorf("rebuild inventory state: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1605,6 +1630,22 @@ func wipeGroup(ctx context.Context, db sqlExecer, dialect string, gid uuid.UUID)
 }
 
 // sortStrings is a tiny inlined sort to keep the file dependency-light.
+// rebuildLatestInventory derives each restored entity's latest-check fields
+// from its restored history. The archive dumps the entities and the history
+// separately, so a check committed in between could otherwise leave an entity
+// "never checked" next to a history entry. Who checked isn't exported, so it
+// stays empty.
+func rebuildLatestInventory(ctx context.Context, db sqlExecer, dialect string, gid uuid.UUID) error {
+	q := `UPDATE entities SET
+		last_inventoried_at = (SELECT MAX(ie.created_at) FROM inventory_events ie WHERE ie.entity_id = entities.id),
+		inventory_status = (SELECT ie.status FROM inventory_events ie WHERE ie.entity_id = entities.id
+			ORDER BY ie.created_at DESC, ie.id DESC LIMIT 1),
+		last_inventoried_by_id = NULL
+	WHERE group_entities = ? AND EXISTS (SELECT 1 FROM inventory_events ie WHERE ie.entity_id = entities.id)`
+	_, err := db.ExecContext(ctx, rebindPlaceholders(q, dialect), gid.String())
+	return err
+}
+
 func sortStrings(s []string) {
 	for i := 1; i < len(s); i++ {
 		for j := i; j > 0 && s[j-1] > s[j]; j-- {
