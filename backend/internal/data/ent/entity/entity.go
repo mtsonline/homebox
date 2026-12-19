@@ -3,7 +3,6 @@
 package entity
 
 import (
-	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -44,8 +43,6 @@ const (
 	FieldModelNumber = "model_number"
 	// FieldManufacturer holds the string denoting the manufacturer field in the database.
 	FieldManufacturer = "manufacturer"
-	// FieldExternalCode holds the string denoting the external_code field in the database.
-	FieldExternalCode = "external_code"
 	// FieldLifetimeWarranty holds the string denoting the lifetime_warranty field in the database.
 	FieldLifetimeWarranty = "lifetime_warranty"
 	// FieldWarrantyExpires holds the string denoting the warranty_expires field in the database.
@@ -68,12 +65,6 @@ const (
 	FieldSoldPrice = "sold_price"
 	// FieldSoldNotes holds the string denoting the sold_notes field in the database.
 	FieldSoldNotes = "sold_notes"
-	// FieldLastInventoriedAt holds the string denoting the last_inventoried_at field in the database.
-	FieldLastInventoriedAt = "last_inventoried_at"
-	// FieldLastInventoriedByID holds the string denoting the last_inventoried_by_id field in the database.
-	FieldLastInventoriedByID = "last_inventoried_by_id"
-	// FieldInventoryStatus holds the string denoting the inventory_status field in the database.
-	FieldInventoryStatus = "inventory_status"
 	// EdgeGroup holds the string denoting the group edge name in mutations.
 	EdgeGroup = "group"
 	// EdgeParent holds the string denoting the parent edge name in mutations.
@@ -94,10 +85,6 @@ const (
 	EdgeMaintenanceEntries = "maintenance_entries"
 	// EdgeAttachments holds the string denoting the attachments edge name in mutations.
 	EdgeAttachments = "attachments"
-	// EdgeInventoryEvents holds the string denoting the inventory_events edge name in mutations.
-	EdgeInventoryEvents = "inventory_events"
-	// EdgeLastInventoriedBy holds the string denoting the last_inventoried_by edge name in mutations.
-	EdgeLastInventoriedBy = "last_inventoried_by"
 	// Table holds the table name of the entity in the database.
 	Table = "entities"
 	// GroupTable is the table that holds the group relation/edge.
@@ -156,20 +143,6 @@ const (
 	AttachmentsInverseTable = "attachments"
 	// AttachmentsColumn is the table column denoting the attachments relation/edge.
 	AttachmentsColumn = "entity_attachments"
-	// InventoryEventsTable is the table that holds the inventory_events relation/edge.
-	InventoryEventsTable = "inventory_events"
-	// InventoryEventsInverseTable is the table name for the InventoryEvent entity.
-	// It exists in this package in order to avoid circular dependency with the "inventoryevent" package.
-	InventoryEventsInverseTable = "inventory_events"
-	// InventoryEventsColumn is the table column denoting the inventory_events relation/edge.
-	InventoryEventsColumn = "entity_id"
-	// LastInventoriedByTable is the table that holds the last_inventoried_by relation/edge.
-	LastInventoriedByTable = "entities"
-	// LastInventoriedByInverseTable is the table name for the User entity.
-	// It exists in this package in order to avoid circular dependency with the "user" package.
-	LastInventoriedByInverseTable = "users"
-	// LastInventoriedByColumn is the table column denoting the last_inventoried_by relation/edge.
-	LastInventoriedByColumn = "last_inventoried_by_id"
 )
 
 // Columns holds all SQL columns for entity fields.
@@ -189,7 +162,6 @@ var Columns = []string{
 	FieldSerialNumber,
 	FieldModelNumber,
 	FieldManufacturer,
-	FieldExternalCode,
 	FieldLifetimeWarranty,
 	FieldWarrantyExpires,
 	FieldWarrantyDetails,
@@ -201,9 +173,6 @@ var Columns = []string{
 	FieldSoldTo,
 	FieldSoldPrice,
 	FieldSoldNotes,
-	FieldLastInventoriedAt,
-	FieldLastInventoriedByID,
-	FieldInventoryStatus,
 }
 
 // ForeignKeys holds the SQL foreign-keys that are owned by the "entities"
@@ -267,8 +236,6 @@ var (
 	ModelNumberValidator func(string) error
 	// ManufacturerValidator is a validator for the "manufacturer" field. It is called by the builders before save.
 	ManufacturerValidator func(string) error
-	// ExternalCodeValidator is a validator for the "external_code" field. It is called by the builders before save.
-	ExternalCodeValidator func(string) error
 	// DefaultLifetimeWarranty holds the default value on creation for the "lifetime_warranty" field.
 	DefaultLifetimeWarranty bool
 	// WarrantyDetailsValidator is a validator for the "warranty_details" field. It is called by the builders before save.
@@ -284,30 +251,6 @@ var (
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
-
-// InventoryStatus defines the type for the "inventory_status" enum field.
-type InventoryStatus string
-
-// InventoryStatus values.
-const (
-	InventoryStatusFound   InventoryStatus = "found"
-	InventoryStatusMissing InventoryStatus = "missing"
-	InventoryStatusRetired InventoryStatus = "retired"
-)
-
-func (is InventoryStatus) String() string {
-	return string(is)
-}
-
-// InventoryStatusValidator is a validator for the "inventory_status" field enum values. It is called by the builders before save.
-func InventoryStatusValidator(is InventoryStatus) error {
-	switch is {
-	case InventoryStatusFound, InventoryStatusMissing, InventoryStatusRetired:
-		return nil
-	default:
-		return fmt.Errorf("entity: invalid enum value for inventory_status field: %q", is)
-	}
-}
 
 // OrderOption defines the ordering options for the Entity queries.
 type OrderOption func(*sql.Selector)
@@ -387,11 +330,6 @@ func ByManufacturer(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldManufacturer, opts...).ToFunc()
 }
 
-// ByExternalCode orders the results by the external_code field.
-func ByExternalCode(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldExternalCode, opts...).ToFunc()
-}
-
 // ByLifetimeWarranty orders the results by the lifetime_warranty field.
 func ByLifetimeWarranty(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLifetimeWarranty, opts...).ToFunc()
@@ -445,21 +383,6 @@ func BySoldPrice(opts ...sql.OrderTermOption) OrderOption {
 // BySoldNotes orders the results by the sold_notes field.
 func BySoldNotes(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSoldNotes, opts...).ToFunc()
-}
-
-// ByLastInventoriedAt orders the results by the last_inventoried_at field.
-func ByLastInventoriedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLastInventoriedAt, opts...).ToFunc()
-}
-
-// ByLastInventoriedByID orders the results by the last_inventoried_by_id field.
-func ByLastInventoriedByID(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLastInventoriedByID, opts...).ToFunc()
-}
-
-// ByInventoryStatus orders the results by the inventory_status field.
-func ByInventoryStatus(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldInventoryStatus, opts...).ToFunc()
 }
 
 // ByGroupField orders the results by group field.
@@ -573,27 +496,6 @@ func ByAttachments(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newAttachmentsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
-
-// ByInventoryEventsCount orders the results by inventory_events count.
-func ByInventoryEventsCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newInventoryEventsStep(), opts...)
-	}
-}
-
-// ByInventoryEvents orders the results by inventory_events terms.
-func ByInventoryEvents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newInventoryEventsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByLastInventoriedByField orders the results by last_inventoried_by field.
-func ByLastInventoriedByField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newLastInventoriedByStep(), sql.OrderByField(field, opts...))
-	}
-}
 func newGroupStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -662,19 +564,5 @@ func newAttachmentsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AttachmentsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AttachmentsTable, AttachmentsColumn),
-	)
-}
-func newInventoryEventsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(InventoryEventsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, InventoryEventsTable, InventoryEventsColumn),
-	)
-}
-func newLastInventoriedByStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(LastInventoriedByInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.M2O, false, LastInventoriedByTable, LastInventoriedByColumn),
 	)
 }

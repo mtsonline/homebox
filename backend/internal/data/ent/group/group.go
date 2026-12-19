@@ -23,10 +23,6 @@ const (
 	FieldName = "name"
 	// FieldCurrency holds the string denoting the currency field in the database.
 	FieldCurrency = "currency"
-	// FieldExternalCodesEnabled holds the string denoting the external_codes_enabled field in the database.
-	FieldExternalCodesEnabled = "external_codes_enabled"
-	// FieldInventoryEnabled holds the string denoting the inventory_enabled field in the database.
-	FieldInventoryEnabled = "inventory_enabled"
 	// EdgeUsers holds the string denoting the users edge name in mutations.
 	EdgeUsers = "users"
 	// EdgeEntityTypes holds the string denoting the entity_types edge name in mutations.
@@ -126,8 +122,6 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldName,
 	FieldCurrency,
-	FieldExternalCodesEnabled,
-	FieldInventoryEnabled,
 }
 
 var (
@@ -157,10 +151,6 @@ var (
 	NameValidator func(string) error
 	// DefaultCurrency holds the default value on creation for the "currency" field.
 	DefaultCurrency string
-	// DefaultExternalCodesEnabled holds the default value on creation for the "external_codes_enabled" field.
-	DefaultExternalCodesEnabled bool
-	// DefaultInventoryEnabled holds the default value on creation for the "inventory_enabled" field.
-	DefaultInventoryEnabled bool
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -191,16 +181,6 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByCurrency orders the results by the currency field.
 func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCurrency, opts...).ToFunc()
-}
-
-// ByExternalCodesEnabled orders the results by the external_codes_enabled field.
-func ByExternalCodesEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldExternalCodesEnabled, opts...).ToFunc()
-}
-
-// ByInventoryEnabled orders the results by the inventory_enabled field.
-func ByInventoryEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldInventoryEnabled, opts...).ToFunc()
 }
 
 // ByUsersCount orders the results by users count.

@@ -9,9 +9,6 @@ export function useItemSearch(client: UserClient, opts?: SearchOptions) {
   const query = ref("");
   const locations = ref<EntitySummary[]>([]);
   const tags = ref<TagSummary[]>([]);
-  // When set, search these entity types (which may include location types)
-  // instead of the default "items only".
-  const entityTypeIds = ref<string[]>([]);
   const results = ref<EntitySummary[]>([]);
   const includeArchived = ref(false);
   const isLoading = ref(false);
@@ -35,7 +32,6 @@ export function useItemSearch(client: UserClient, opts?: SearchOptions) {
         q: searchQuery,
         parentIds: locIds,
         tags: tagIds,
-        ...(entityTypeIds.value.length > 0 ? { entityTypeIds: entityTypeIds.value } : {}),
         includeArchived: includeArchived.value,
       });
 
@@ -90,7 +86,6 @@ export function useItemSearch(client: UserClient, opts?: SearchOptions) {
     results,
     locations,
     tags,
-    entityTypeIds,
     isLoading,
     triggerSearch,
   };

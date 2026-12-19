@@ -311,23 +311,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "only entities never inventoried or last inventoried before this date (YYYY-MM-DD) or time (RFC 3339)",
-                        "name": "inventoryDueBefore",
-                        "in": "query"
-                    },
-                    {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "collectionFormat": "multi",
-                        "description": "only entities whose latest inventory result is one of these: found, missing, retired",
-                        "name": "inventoryStatus",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "field to order by; valid values: name, createdAt, updatedAt, assetId, lastInventoriedAt",
+                        "description": "field to order by; valid values: name, createdAt, updatedAt, assetId",
                         "name": "orderBy",
                         "in": "query"
                     },
@@ -494,40 +478,6 @@ const docTemplate = `{
                 "responses": {
                     "204": {
                         "description": "No Content"
-                    }
-                }
-            }
-        },
-        "/v1/entities/lookup": {
-            "get": {
-                "security": [
-                    {
-                        "Bearer": []
-                    }
-                ],
-                "description": "Returns the item or location in the current collection that carries the given external code\n(a pre-existing QR code, barcode or asset tag). The code is passed as a query parameter so\ncodes containing slashes or full URLs work. Responds 404 when no entity has the code.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Entities"
-                ],
-                "summary": "Lookup Entity by External Code",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "External code",
-                        "name": "code",
-                        "in": "query",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "$ref": "#/definitions/repo.EntityOut"
-                        }
                     }
                 }
             }
@@ -979,83 +929,6 @@ const docTemplate = `{
                 "responses": {
                     "201": {
                         "description": "Created",
-                        "schema": {
-                            "$ref": "#/definitions/repo.EntityOut"
-                        }
-                    }
-                }
-            }
-        },
-        "/v1/entities/{id}/inventory": {
-            "get": {
-                "security": [
-                    {
-                        "Bearer": []
-                    }
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Inventory"
-                ],
-                "summary": "Get inventory history",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Entity ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/repo.InventoryEventOut"
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "Bearer": []
-                    }
-                ],
-                "description": "Records that the entity was found, is missing, or is retired (archived, with a reason) by the current user. Retiring with the reason \"sold\" also fills the sale fields.",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Inventory"
-                ],
-                "summary": "Record an inventory check",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Entity ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Inventory check",
-                        "name": "payload",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/repo.InventoryCheck"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/repo.EntityOut"
                         }
@@ -4174,10 +4047,6 @@ const docTemplate = `{
                         }
                     ]
                 },
-                "external_code": {
-                    "description": "ExternalCode holds the value of the \"external_code\" field.",
-                    "type": "string"
-                },
                 "id": {
                     "description": "ID of the ent.",
                     "type": "string"
@@ -4189,22 +4058,6 @@ const docTemplate = `{
                 "insured": {
                     "description": "Insured holds the value of the \"insured\" field.",
                     "type": "boolean"
-                },
-                "inventory_status": {
-                    "description": "InventoryStatus holds the value of the \"inventory_status\" field.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/entity.InventoryStatus"
-                        }
-                    ]
-                },
-                "last_inventoried_at": {
-                    "description": "LastInventoriedAt holds the value of the \"last_inventoried_at\" field.",
-                    "type": "string"
-                },
-                "last_inventoried_by_id": {
-                    "description": "LastInventoriedByID holds the value of the \"last_inventoried_by_id\" field.",
-                    "type": "string"
                 },
                 "lifetime_warranty": {
                     "description": "LifetimeWarranty holds the value of the \"lifetime_warranty\" field.",
@@ -4321,21 +4174,6 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/ent.Group"
-                        }
-                    ]
-                },
-                "inventory_events": {
-                    "description": "InventoryEvents holds the value of the inventory_events edge.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/ent.InventoryEvent"
-                    }
-                },
-                "last_inventoried_by": {
-                    "description": "LastInventoriedBy holds the value of the last_inventoried_by edge.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/ent.User"
                         }
                     ]
                 },
@@ -4726,17 +4564,9 @@ const docTemplate = `{
                         }
                     ]
                 },
-                "external_codes_enabled": {
-                    "description": "ExternalCodesEnabled holds the value of the \"external_codes_enabled\" field.",
-                    "type": "boolean"
-                },
                 "id": {
                     "description": "ID of the ent.",
                     "type": "string"
-                },
-                "inventory_enabled": {
-                    "description": "InventoryEnabled holds the value of the \"inventory_enabled\" field.",
-                    "type": "boolean"
                 },
                 "name": {
                     "description": "Name holds the value of the \"name\" field.",
@@ -4871,80 +4701,6 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/ent.Group"
-                        }
-                    ]
-                }
-            }
-        },
-        "ent.InventoryEvent": {
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "description": "CreatedAt holds the value of the \"created_at\" field.",
-                    "type": "string"
-                },
-                "edges": {
-                    "description": "Edges holds the relations/edges for other nodes in the graph.\nThe values are being populated by the InventoryEventQuery when eager-loading is set.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/ent.InventoryEventEdges"
-                        }
-                    ]
-                },
-                "entity_id": {
-                    "description": "EntityID holds the value of the \"entity_id\" field.",
-                    "type": "string"
-                },
-                "id": {
-                    "description": "ID of the ent.",
-                    "type": "string"
-                },
-                "note": {
-                    "description": "Note holds the value of the \"note\" field.",
-                    "type": "string"
-                },
-                "reason": {
-                    "description": "Reason holds the value of the \"reason\" field.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/inventoryevent.Reason"
-                        }
-                    ]
-                },
-                "status": {
-                    "description": "Status holds the value of the \"status\" field.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/inventoryevent.Status"
-                        }
-                    ]
-                },
-                "updated_at": {
-                    "description": "UpdatedAt holds the value of the \"updated_at\" field.",
-                    "type": "string"
-                },
-                "user_id": {
-                    "description": "UserID holds the value of the \"user_id\" field.",
-                    "type": "string"
-                }
-            }
-        },
-        "ent.InventoryEventEdges": {
-            "type": "object",
-            "properties": {
-                "entity": {
-                    "description": "Entity holds the value of the entity edge.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/ent.Entity"
-                        }
-                    ]
-                },
-                "user": {
-                    "description": "User holds the value of the user edge.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/ent.User"
                         }
                     ]
                 }
@@ -5546,19 +5302,6 @@ const docTemplate = `{
                 }
             }
         },
-        "entity.InventoryStatus": {
-            "type": "string",
-            "enum": [
-                "found",
-                "missing",
-                "retired"
-            ],
-            "x-enum-varnames": [
-                "InventoryStatusFound",
-                "InventoryStatusMissing",
-                "InventoryStatusRetired"
-            ]
-        },
         "entityfield.Type": {
             "type": "string",
             "enum": [
@@ -5602,38 +5345,6 @@ const docTemplate = `{
                 "StatusRunning",
                 "StatusCompleted",
                 "StatusFailed"
-            ]
-        },
-        "inventoryevent.Reason": {
-            "type": "string",
-            "enum": [
-                "sold",
-                "disposed",
-                "lost",
-                "broken",
-                "donated",
-                "other"
-            ],
-            "x-enum-varnames": [
-                "ReasonSold",
-                "ReasonDisposed",
-                "ReasonLost",
-                "ReasonBroken",
-                "ReasonDonated",
-                "ReasonOther"
-            ]
-        },
-        "inventoryevent.Status": {
-            "type": "string",
-            "enum": [
-                "found",
-                "missing",
-                "retired"
-            ],
-            "x-enum-varnames": [
-                "StatusFound",
-                "StatusMissing",
-                "StatusRetired"
             ]
         },
         "labelmaker.BarcodeFormat": {
@@ -5877,6 +5588,14 @@ const docTemplate = `{
                 "barcode": {
                     "type": "string"
                 },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repo.EntityFieldData"
+                    },
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "imageBase64": {
                     "type": "string"
                 },
@@ -5934,10 +5653,11 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
-                "externalCode": {
-                    "description": "ExternalCode is a pre-existing third-party code (QR code, barcode,\nasset tag). Unique within the group; empty means none.",
-                    "type": "string",
-                    "maxLength": 255,
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repo.EntityFieldData"
+                    },
                     "x-nullable": true,
                     "x-omitempty": true
                 },
@@ -5983,6 +5703,9 @@ const docTemplate = `{
         },
         "repo.EntityFieldData": {
             "type": "object",
+            "required": [
+                "name"
+            ],
             "properties": {
                 "booleanValue": {
                     "type": "boolean"
@@ -6065,10 +5788,6 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
-                "externalCode": {
-                    "description": "ExternalCode is empty when the entity has none.",
-                    "type": "string"
-                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -6086,30 +5805,9 @@ const docTemplate = `{
                 "insured": {
                     "type": "boolean"
                 },
-                "inventoryStatus": {
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
                 "itemCount": {
                     "description": "Container-specific (populated when querying locations)",
                     "type": "number"
-                },
-                "lastInventoriedAt": {
-                    "description": "Latest inventory check; both nil when never inventoried.",
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "lastInventoriedBy": {
-                    "description": "LastInventoriedBy is who did the latest inventory check; nil when\nnever inventoried or that user was deleted.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/repo.InventoryUser"
-                        }
-                    ],
-                    "x-nullable": true,
-                    "x-omitempty": true
                 },
                 "lifetimeWarranty": {
                     "description": "Warranty",
@@ -6221,12 +5919,6 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
-                "externalCode": {
-                    "description": "ExternalCode is optional. Omitted or null leaves it unchanged and\n\"\" removes it.",
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
                 "id": {
                     "type": "string"
                 },
@@ -6305,10 +5997,6 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
-                "externalCode": {
-                    "description": "ExternalCode is empty when the entity has none.",
-                    "type": "string"
-                },
                 "id": {
                     "type": "string"
                 },
@@ -6320,20 +6008,9 @@ const docTemplate = `{
                 "insured": {
                     "type": "boolean"
                 },
-                "inventoryStatus": {
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
                 "itemCount": {
                     "description": "Container-specific (populated when querying locations)",
                     "type": "number"
-                },
-                "lastInventoriedAt": {
-                    "description": "Latest inventory check; both nil when never inventoried.",
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
                 },
                 "location": {
                     "description": "Location is set only when this entity has its own location, i.e. it is\nstored somewhere other than its parent item. Unlike EntityOut.Location\nit is not resolved, which would cost an ancestor walk per row.",
@@ -6748,12 +6425,6 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
-                "externalCode": {
-                    "description": "ExternalCode is optional. Omitted or null keeps the current code and\n\"\" removes it, so clients that predate the field don't wipe it.",
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -6898,16 +6569,8 @@ const docTemplate = `{
                 "currency": {
                     "type": "string"
                 },
-                "externalCodesEnabled": {
-                    "description": "ExternalCodesEnabled shows the external code UI (field, scanner\nlookup) for this group.",
-                    "type": "boolean"
-                },
                 "id": {
                     "type": "string"
-                },
-                "inventoryEnabled": {
-                    "description": "InventoryEnabled shows the inventory (stocktake) UI for this group.",
-                    "type": "boolean"
                 },
                 "name": {
                     "type": "string"
@@ -6961,115 +6624,6 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "currency": {
-                    "type": "string"
-                },
-                "externalCodesEnabled": {
-                    "description": "ExternalCodesEnabled is optional; omitted/null keeps the current\nsetting so older clients don't switch it off.",
-                    "type": "boolean",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "inventoryEnabled": {
-                    "description": "InventoryEnabled is optional; omitted/null keeps the current setting.",
-                    "type": "boolean",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "name": {
-                    "type": "string"
-                }
-            }
-        },
-        "repo.InventoryCheck": {
-            "type": "object",
-            "required": [
-                "status"
-            ],
-            "properties": {
-                "note": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "reason": {
-                    "description": "Reason is required for status retired and must be empty otherwise.",
-                    "type": "string",
-                    "enum": [
-                        "sold",
-                        "disposed",
-                        "lost",
-                        "broken",
-                        "donated",
-                        "other"
-                    ],
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "soldDate": {
-                    "description": "Sale details, used only for status retired with reason sold.\nSoldDate defaults to today (server time) when omitted.",
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "soldPrice": {
-                    "type": "number",
-                    "minimum": 0,
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "soldTo": {
-                    "type": "string",
-                    "maxLength": 255,
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "status": {
-                    "description": "Status is found, missing or retired.",
-                    "type": "string",
-                    "enum": [
-                        "found",
-                        "missing",
-                        "retired"
-                    ]
-                }
-            }
-        },
-        "repo.InventoryEventOut": {
-            "type": "object",
-            "properties": {
-                "createdAt": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "note": {
-                    "type": "string"
-                },
-                "reason": {
-                    "type": "string",
-                    "x-nullable": true,
-                    "x-omitempty": true
-                },
-                "status": {
-                    "type": "string"
-                },
-                "user": {
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/repo.InventoryUser"
-                        }
-                    ],
-                    "x-nullable": true,
-                    "x-omitempty": true
-                }
-            }
-        },
-        "repo.InventoryUser": {
-            "type": "object",
-            "properties": {
-                "id": {
                     "type": "string"
                 },
                 "name": {
@@ -8042,15 +7596,28 @@ const docTemplate = `{
                     "description": "EntityTypeID is the entity type selected by the user. When set it takes\nprecedence; when empty the repository falls back to the group's default.",
                     "type": "string"
                 },
-                "externalCode": {
-                    "description": "ExternalCode is an optional pre-existing third-party code for the new entity.",
-                    "type": "string",
-                    "maxLength": 255,
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/repo.EntityFieldData"
+                    },
                     "x-nullable": true,
                     "x-omitempty": true
                 },
                 "locationId": {
                     "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "manufacturer": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "modelNumber": {
+                    "type": "string",
+                    "maxLength": 255,
                     "x-nullable": true,
                     "x-omitempty": true
                 },

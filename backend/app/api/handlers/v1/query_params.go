@@ -3,7 +3,6 @@ package v1
 import (
 	"net/url"
 	"strconv"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"
@@ -22,21 +21,6 @@ func queryIntOrNegativeOne(s string) int {
 		return -1
 	}
 	return i
-}
-
-// queryTime parses an RFC 3339 time or a YYYY-MM-DD date (UTC midnight).
-// Anything else yields the zero time, which callers treat as "no filter".
-func queryTime(s string) time.Time {
-	if s == "" {
-		return time.Time{}
-	}
-	if t, err := time.Parse(time.RFC3339, s); err == nil {
-		return t
-	}
-	if t, err := time.Parse(time.DateOnly, s); err == nil {
-		return t
-	}
-	return time.Time{}
 }
 
 func queryBool(s string) bool {

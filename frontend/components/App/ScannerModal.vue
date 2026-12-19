@@ -2,12 +2,7 @@
   <Dialog :dialog-id="DialogID.Scanner">
     <DialogScrollContent>
       <DialogHeader>
-        <DialogTitle>
-          {{ assignTarget ? t("external_code.scanner.assign_title", { name: assignTarget.name }) : t("scanner.title") }}
-        </DialogTitle>
-        <DialogDescription v-if="assignTarget">
-          {{ t("external_code.scanner.assign_description") }}
-        </DialogDescription>
+        <DialogTitle>{{ t("scanner.title") }}</DialogTitle>
       </DialogHeader>
       <div>
         <!-- Foreground text reads well on the light red box in every theme except
@@ -20,73 +15,6 @@
           <MdiAlertCircleOutline class="shrink-0 text-destructive" aria-hidden="true" />
           <span class="text-sm font-medium">{{ errorMessage }}</span>
         </div>
-
-        <!-- External code already used by another entity (assign mode) -->
-        <div
-          v-if="conflict"
-          class="mb-5 flex flex-col gap-2 rounded-md border border-destructive bg-destructive/10 p-4 text-sm [.theme-coffee_&]:text-destructive"
-          role="alert"
-        >
-          <span>
-            {{ t("external_code.field.conflict") }}
-            <NuxtLink :to="entityPath(conflict)" class="font-medium underline" @click="closeDialog(DialogID.Scanner)">
-              {{ conflict.name }}
-            </NuxtLink>
-          </span>
-        </div>
-
-        <!-- Unknown code: offer what to do with it -->
-        <section
-          v-if="unknownCode"
-          class="mb-5 flex flex-col gap-3 rounded-md border border-primary/40 bg-primary/5 p-4 text-foreground"
-          :aria-labelledby="unknownHeadingId"
-        >
-          <h3 :id="unknownHeadingId" class="text-sm font-medium">
-            {{ t("external_code.scanner.unknown") }}
-            <code class="ml-1 break-all rounded bg-background px-1 py-0.5 font-mono text-foreground">{{
-              unknownCode
-            }}</code>
-          </h3>
-
-          <div v-if="!assigning" class="flex flex-wrap gap-2">
-            <Button ref="firstActionRef" size="sm" @click="createWithCode('item')">
-              <MdiPackageVariant class="mr-1 size-4" aria-hidden="true" />
-              {{ t("external_code.scanner.create_item") }}
-            </Button>
-            <Button size="sm" variant="outline" @click="createWithCode('location')">
-              <MdiMapMarker class="mr-1 size-4" aria-hidden="true" />
-              {{ t("external_code.scanner.create_location") }}
-            </Button>
-            <Button size="sm" variant="outline" @click="startAssigning">
-              <MdiLinkVariant class="mr-1 size-4" aria-hidden="true" />
-              {{ t("external_code.scanner.assign_existing") }}
-            </Button>
-            <Button size="sm" variant="ghost" @click="scanAgain">
-              {{ t("external_code.scanner.scan_again") }}
-            </Button>
-          </div>
-
-          <div v-else class="flex flex-col gap-2">
-            <ItemSelector
-              v-model="assignSelection"
-              v-model:search="assignSearch.query.value"
-              :label="t('external_code.scanner.assign_to')"
-              :items="assignSearch.results.value"
-              item-text="name"
-              :is-loading="assignSearch.isLoading.value"
-              :trigger-search="assignSearch.triggerSearch"
-            />
-            <div class="flex flex-wrap gap-2">
-              <Button size="sm" :disabled="!assignSelection?.id || assignBusy" @click="assignToSelection">
-                {{ t("external_code.scanner.assign") }}
-              </Button>
-              <Button size="sm" variant="ghost" @click="assigning = false">
-                {{ t("global.cancel") }}
-              </Button>
-            </div>
-          </div>
-        </section>
-
         <div
           v-if="detectedBarcode"
           class="mb-5 flex flex-col items-center gap-2 rounded-md border border-accent-foreground bg-accent p-4 text-accent-foreground"
@@ -101,7 +29,7 @@
           </div>
 
           <ButtonGroup>
-            <Button :disabled="loading" type="submit" @click="fetchProduct(detectedBarcode)">
+            <Button :disabled="loading" type="submit" @click="handleButtonClick">
               {{ $t("scanner.barcode_fetch_data") }}
             </Button>
           </ButtonGroup>
@@ -119,138 +47,51 @@
               </SelectItem>
             </SelectContent>
           </Select>
-
-          <!-- Manual entry: hardware scanners and devices without a camera -->
-          <form v-if="externalCodesEnabled" class="flex flex-col gap-1.5" @submit.prevent="submitManual">
-            <Label :for="manualInputId" class="px-1">{{ t("external_code.scanner.manual_label") }}</Label>
-            <div class="flex gap-2">
-              <Input
-                :id="manualInputId"
-                v-model="manualCode"
-                class="font-mono"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                :maxlength="EXTERNAL_CODE_MAX_LENGTH"
-              />
-              <Button type="submit" variant="secondary" :disabled="manualBusy || !manualCode.trim()">
-                {{ t("external_code.scanner.manual_submit") }}
-              </Button>
-            </div>
-          </form>
-
-          <Button v-if="!assignTarget" variant="outline" class="w-full" @click="openArMode">
+          <Button variant="outline" class="w-full" @click="openArMode">
             <MdiCameraOutline class="mr-2" />
             {{ t("scanner_ar.ar_mode") }}
           </Button>
         </div>
-
-        <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
       </div>
     </DialogScrollContent>
   </Dialog>
 </template>
 
 <script setup lang="ts">
-  import { computed, ref } from "vue";
-  import { BarcodeFormat, type Result } from "@zxing/library";
+  import { computed, ref, watch } from "vue";
+  import { BarcodeFormat, BrowserMultiFormatReader, NotFoundException } from "@zxing/library";
   import { useI18n } from "vue-i18n";
   import { DialogID } from "@/components/ui/dialog-provider/utils";
-  import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
+  import { Dialog, DialogHeader, DialogScrollContent, DialogTitle } from "@/components/ui/dialog";
   import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
   import { Button, ButtonGroup } from "@/components/ui/button";
-  import { Input } from "@/components/ui/input";
-  import { Label } from "@/components/ui/label";
-  import { toast } from "@/components/ui/sonner";
-  import ItemSelector from "~/components/Item/Selector.vue";
   import MdiBarcode from "~icons/mdi/barcode";
   import MdiAlertCircleOutline from "~icons/mdi/alert-circle-outline";
   import MdiCameraOutline from "~icons/mdi/camera-outline";
-  import MdiPackageVariant from "~icons/mdi/package-variant";
-  import MdiMapMarker from "~icons/mdi/map-marker";
-  import MdiLinkVariant from "~icons/mdi/link-variant";
   import { useDialog } from "@/components/ui/dialog-provider";
-  import { useCodeScanner } from "~/composables/use-code-scanner";
-  import {
-    EXTERNAL_CODE_MAX_LENGTH,
-    entityPath,
-    matchHomeboxLink,
-    normalizeExternalCode,
-    useExternalCodes,
-  } from "~/composables/use-external-codes";
-  import type { EntityOut, EntitySummary } from "~~/lib/api/types/data-contracts";
-  import { useEntityTypeStore } from "~~/stores/entityTypes";
 
   const { t } = useI18n();
-  const api = useUserApi();
-  const { activeDialog, openDialog, closeDialog, registerOpenDialogCallback } = useDialog();
+  const { activeDialog, openDialog, closeDialog } = useDialog();
   const open = computed(() => activeDialog && activeDialog.value === DialogID.Scanner);
-  const { enabled: externalCodesEnabled, lookup } = useExternalCodes();
-  const entityTypeStore = useEntityTypeStore();
 
+  const sources = ref<MediaDeviceInfo[]>([]);
+  const selectedSource = ref<string | null>(null);
+  const loading = ref(false);
   const video = ref<HTMLVideoElement>();
+  const codeReader = new BrowserMultiFormatReader();
+  const errorMessage = ref<string | null>(null);
   const detectedBarcode = ref<string>("");
   const detectedBarcodeType = ref<string>("");
 
-  // External code state (only used when the collection has the feature on)
-  const assignTarget = ref<{ id: string; name: string } | null>(null);
-  const unknownCode = ref("");
-  const conflict = ref<EntityOut | null>(null);
-  const assigning = ref(false);
-  const assignSelection = ref<EntitySummary | null>(null);
-  const manualCode = ref("");
-  const manualBusy = ref(false);
-  const assignBusy = ref(false);
-  const announcement = ref("");
-  const firstActionRef = ref<{ $el?: HTMLElement } | null>(null);
+  const LAST_USED_DEVICE_ID_KEY = "homebox:lastUsedDeviceId";
 
-  const idBase = useId();
-  const manualInputId = `scanner-manual-${idBase}`;
-  const unknownHeadingId = `scanner-unknown-${idBase}`;
+  const handleError = (error: unknown) => {
+    console.error("Scanner error:", error);
+    errorMessage.value = t("scanner.error");
+  };
 
-  const assignSearch = useItemSearch(api, { immediate: false });
-
-  const {
-    sources,
-    selectedSource,
-    errorMessage,
-    busy: loading,
-    resume,
-    handleError,
-  } = useCodeScanner({
-    video,
-    active: open,
-    onResult: (result: Result) => handleResult(result),
-  });
-
-  function resetState() {
-    detectedBarcode.value = "";
-    detectedBarcodeType.value = "";
-    unknownCode.value = "";
-    conflict.value = null;
-    assigning.value = false;
-    assignSelection.value = null;
-    manualCode.value = "";
-    announcement.value = "";
-  }
-
-  onMounted(() => {
-    const cleanup = registerOpenDialogCallback(DialogID.Scanner, params => {
-      resetState();
-      assignTarget.value = params?.assignTo ?? null;
-    });
-    onUnmounted(cleanup);
-  });
-
-  watch(open, isOpen => {
-    if (!isOpen) {
-      assignTarget.value = null;
-      resetState();
-    }
-  });
-
-  const fetchProduct = (barcode: string) => {
-    openDialog(DialogID.ProductImport, { params: { barcode } });
+  const handleButtonClick = () => {
+    openDialog(DialogID.ProductImport, { params: { barcode: detectedBarcode.value } });
   };
 
   const openArMode = () => {
@@ -258,223 +99,124 @@
     navigateTo("/scanner-ar");
   };
 
-  function isProductBarcode(format: BarcodeFormat | undefined) {
-    switch (format) {
-      case BarcodeFormat.EAN_13:
-      case BarcodeFormat.UPC_A:
-      case BarcodeFormat.UPC_E:
-      case BarcodeFormat.UPC_EAN_EXTENSION:
-        return true;
-      default:
-        return false;
-    }
-  }
-
-  /**
-   * A product barcode: a 1D EAN/UPC symbol from the camera, or 8, 12 or 13
-   * digits typed by a handheld scanner (which reports no symbology).
-   */
-  function looksLikeProductBarcode(code: string, format: BarcodeFormat | undefined) {
-    if (format !== undefined) return isProductBarcode(format);
-    return /^(\d{8}|\d{12,13})$/.test(code);
-  }
-
-  function showProductBarcode(code: string, format: BarcodeFormat | undefined) {
-    detectedBarcode.value = code;
-    if (format !== undefined && isProductBarcode(format)) {
-      detectedBarcodeType.value = BarcodeFormat[format].replaceAll("_", "-");
-    } else {
-      // Typed by a handheld scanner: name the symbology by its length.
-      detectedBarcodeType.value =
-        ({ 8: "EAN-8", 12: "UPC-A", 13: "EAN-13" } as Record<number, string>)[code.length] ?? "";
-    }
-  }
-
-  async function openIfKnown(code: string): Promise<"opened" | "unknown" | "error"> {
-    const found = await lookup(code);
-    if (found.status === "found") {
-      announcement.value = t("external_code.scanner.found", { name: found.entity.name });
-      closeDialog(DialogID.Scanner);
-      navigateTo(entityPath(found.entity));
-      return "opened";
-    }
-    if (found.status === "error") {
-      handleError(new Error("external code lookup failed"));
-      resume();
-      return "error";
-    }
-    return "unknown";
-  }
-
-  async function handleResult(result: Result) {
-    if (!externalCodesEnabled.value) {
-      handleResultDefault(result);
-      return;
-    }
-    await handleCode(result.getText(), result.getBarcodeFormat());
-  }
-
-  /** Scanner behaviour when external codes are off (unchanged from before). */
-  function handleResultDefault(result: Result) {
-    try {
-      const url = parseScanResult(result.getText());
-      if (!url || !url.pathname.startsWith("/")) {
-        throw new Error(t("scanner.invalid_url"));
-      }
-      const sanitizedPath = url.pathname.replace(/[^a-zA-Z0-9-_/]/g, "");
-      closeDialog(DialogID.Scanner);
-      navigateTo(sanitizedPath);
-    } catch (err) {
-      // Check if it's a barcode for a new element
-      const bcfmt = result.getBarcodeFormat();
-      if (isProductBarcode(bcfmt)) {
-        console.info("Barcode detected");
-        detectedBarcode.value = result.getText();
-        detectedBarcodeType.value = BarcodeFormat[bcfmt].replaceAll("_", "-");
-      } else {
-        handleError(err);
-      }
-      resume();
-    }
-  }
-
-  /**
-   * External codes on: a known code opens its entity, a Homebox label behaves
-   * as before, anything else offers to create or link.
-   */
-  async function handleCode(raw: string, format?: BarcodeFormat) {
-    const code = normalizeExternalCode(raw);
-    if (!code) {
-      resume();
-      return;
-    }
-
+  const startScanner = async () => {
     errorMessage.value = null;
-    conflict.value = null;
-    detectedBarcode.value = "";
-
-    const homeboxLink = matchHomeboxLink(code);
-
-    if (assignTarget.value) {
-      if (homeboxLink) {
-        // Homebox's own labels always open their page; they can't be codes.
-        errorMessage.value = t("external_code.homebox_link_not_allowed");
-        resume();
-        return;
-      }
-      await assignCode(assignTarget.value.id, code);
+    if (!(navigator && navigator.mediaDevices && "enumerateDevices" in navigator.mediaDevices)) {
+      errorMessage.value = t("scanner.unsupported");
       return;
     }
 
-    // 1. Homebox labels and links: open them like the default scanner does,
-    //    without asking the server first.
-    if (homeboxLink) {
-      closeDialog(DialogID.Scanner);
-      navigateTo(homeboxLink.path);
-      return;
-    }
-
-    // 2. Product barcodes: open the item if the code is stored as its
-    //    external code, otherwise the default "barcode detected" box.
-    if (looksLikeProductBarcode(code, format)) {
-      if ((await openIfKnown(code)) !== "unknown") return;
-      showProductBarcode(code, format);
-      resume();
-      return;
-    }
-
-    // 3. Anything else: a known external code opens, otherwise offer to
-    //    create or link.
-    if ((await openIfKnown(code)) !== "unknown") return;
-
-    unknownCode.value = code;
-    announcement.value = t("external_code.scanner.unknown_announcement", { code });
-    // Keep the camera paused on this code until the user decides.
-    await nextTick();
-    firstActionRef.value?.$el?.focus();
-  }
-
-  async function assignCode(entityId: string, code: string) {
-    const existing = await lookup(code);
-    if (existing.status === "found") {
-      if (existing.entity.id === entityId) {
-        toast.info(t("external_code.toast.already_assigned"));
-        closeDialog(DialogID.Scanner, { externalCode: code });
-        return;
-      }
-      // Announced by the role="alert" box; no extra live-region text.
-      conflict.value = existing.entity;
-      resume();
-      return;
-    }
-    if (existing.status === "error") {
-      handleError(new Error("external code lookup failed"));
-      resume();
-      return;
-    }
-
-    const res = await api.items.patch(entityId, { id: entityId, externalCode: code });
-    if (res.error) {
-      toast.error(res.status === 409 ? t("external_code.toast.conflict") : t("external_code.toast.assign_failed"));
-      resume();
-      return;
-    }
-
-    toast.success(t("external_code.toast.assigned"));
-    closeDialog(DialogID.Scanner, { externalCode: code });
-  }
-
-  function createWithCode(baseType: "item" | "location") {
-    const code = unknownCode.value;
-    closeDialog(DialogID.Scanner);
-    openDialog(DialogID.CreateEntity, { params: { baseType, externalCode: code } });
-  }
-
-  async function startAssigning() {
-    await entityTypeStore.ensureFetched();
-    assignSearch.entityTypeIds.value = entityTypeStore.allTypes.map(et => et.id);
-    assignSelection.value = null;
-    assigning.value = true;
-    void assignSearch.triggerSearch();
-  }
-
-  async function assignToSelection() {
-    const target = assignSelection.value;
-    if (!target?.id || !unknownCode.value) return;
-    const code = unknownCode.value;
-    assignBusy.value = true;
-    let res;
     try {
-      res = await api.items.patch(target.id, { id: target.id, externalCode: code });
-    } finally {
-      assignBusy.value = false;
-    }
-    if (res.error) {
-      toast.error(res.status === 409 ? t("external_code.toast.conflict") : t("external_code.toast.assign_failed"));
-      return;
-    }
-    toast.success(t("external_code.toast.assigned"));
-    closeDialog(DialogID.Scanner);
-    navigateTo(entityPath(target));
-  }
+      // Request camera permission first
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach(track => track.stop());
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "NotAllowedError") {
+          errorMessage.value = t("scanner.permission_denied");
+          return;
+        }
+        throw err;
+      }
 
-  function scanAgain() {
-    resetState();
-    resume();
-  }
+      const devices = await codeReader.listVideoInputDevices();
+      sources.value = devices;
 
-  async function submitManual() {
-    if (manualBusy.value) return;
-    manualBusy.value = true;
-    // Pause the camera while the typed code is handled; handleCode resumes it
-    // when the dialog stays open on a result that needs no decision.
-    loading.value = true;
-    unknownCode.value = "";
-    assigning.value = false;
+      if (devices.length > 0) {
+        let lastUsedDeviceId: string | null = null;
+        try {
+          lastUsedDeviceId = localStorage.getItem(LAST_USED_DEVICE_ID_KEY);
+        } catch (e) {
+          console.debug("failed to read selected camera", e);
+        }
+
+        selectedSource.value = devices[0]!.deviceId;
+        for (const device of devices) {
+          if (device.deviceId === lastUsedDeviceId) {
+            selectedSource.value = device.deviceId;
+            break;
+          } else if (device.label.toLowerCase().includes("back")) {
+            selectedSource.value = device.deviceId;
+          }
+        }
+      } else {
+        errorMessage.value = t("scanner.no_sources");
+      }
+    } catch (err) {
+      handleError(err);
+    }
+  };
+
+  const stopScanner = () => {
+    codeReader.reset();
+    sources.value = [];
+    selectedSource.value = null;
+    loading.value = false;
+  };
+
+  watch(open, async isOpen => {
+    if (isOpen) {
+      detectedBarcode.value = "";
+      await startScanner();
+    } else {
+      stopScanner();
+    }
+  });
+
+  watch(selectedSource, async newSource => {
+    if (!open.value || !newSource) return;
+    codeReader.reset();
+
     try {
-      await handleCode(manualCode.value);
-    } finally {
-      manualBusy.value = false;
+      localStorage.setItem(LAST_USED_DEVICE_ID_KEY, newSource);
+    } catch (e) {
+      console.warn("failed to persist selected camera", e);
     }
-  }
+
+    try {
+      await codeReader.decodeFromVideoDevice(newSource, video.value!, (result, err) => {
+        if (result && !loading.value) {
+          loading.value = true;
+          try {
+            const url = parseScanResult(result.getText());
+            if (!url || !url.pathname.startsWith("/")) {
+              throw new Error(t("scanner.invalid_url"));
+            }
+            const sanitizedPath = url.pathname.replace(/[^a-zA-Z0-9-_/]/g, "");
+            closeDialog(DialogID.Scanner);
+            navigateTo(sanitizedPath);
+          } catch (err) {
+            // Check if it's a barcode for a new element
+            const bcfmt = result.getBarcodeFormat();
+
+            switch (bcfmt) {
+              case BarcodeFormat.EAN_13:
+              case BarcodeFormat.UPC_A:
+              case BarcodeFormat.UPC_E:
+              case BarcodeFormat.UPC_EAN_EXTENSION:
+                console.info("Barcode detected");
+                detectedBarcode.value = result.getText();
+                detectedBarcodeType.value = BarcodeFormat[bcfmt].replaceAll("_", "-");
+                break;
+
+              default:
+                handleError(err);
+            }
+
+            loading.value = false;
+          }
+        }
+        if (err && !(err instanceof NotFoundException)) {
+          console.error(err);
+          handleError(err);
+        }
+      });
+    } catch (err) {
+      handleError(err);
+    }
+  });
+
+  onUnmounted(() => {
+    stopScanner();
+  });
 </script>

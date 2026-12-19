@@ -36,9 +36,6 @@ func NewGroupRepository(db *ent.Client, attachments *AttachmentRepo) *GroupRepos
 			CreatedAt: g.CreatedAt,
 			UpdatedAt: g.UpdatedAt,
 			Currency:  strings.ToUpper(g.Currency),
-
-			ExternalCodesEnabled: g.ExternalCodesEnabled,
-			InventoryEnabled:     g.InventoryEnabled,
 		}
 	}
 
@@ -66,21 +63,11 @@ type (
 		CreatedAt time.Time `json:"createdAt,omitempty"`
 		UpdatedAt time.Time `json:"updatedAt,omitempty"`
 		Currency  string    `json:"currency,omitempty"`
-		// ExternalCodesEnabled shows the external code UI (field, scanner
-		// lookup) for this group.
-		ExternalCodesEnabled bool `json:"externalCodesEnabled"`
-		// InventoryEnabled shows the inventory (stocktake) UI for this group.
-		InventoryEnabled bool `json:"inventoryEnabled"`
 	}
 
 	GroupUpdate struct {
 		Name     string `json:"name"`
 		Currency string `json:"currency"`
-		// ExternalCodesEnabled is optional; omitted/null keeps the current
-		// setting so older clients don't switch it off.
-		ExternalCodesEnabled *bool `json:"externalCodesEnabled,omitempty" extensions:"x-nullable,x-omitempty"`
-		// InventoryEnabled is optional; omitted/null keeps the current setting.
-		InventoryEnabled *bool `json:"inventoryEnabled,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 
 	GroupInvitationCreate struct {
@@ -329,8 +316,6 @@ func (r *GroupRepository) GroupUpdate(ctx context.Context, id uuid.UUID, data Gr
 	entity, err := r.db.Group.UpdateOneID(id).
 		SetName(data.Name).
 		SetCurrency(strings.ToLower(data.Currency)).
-		SetNillableExternalCodesEnabled(data.ExternalCodesEnabled).
-		SetNillableInventoryEnabled(data.InventoryEnabled).
 		Save(ctx)
 
 	return r.groupMapper.MapErr(entity, err)

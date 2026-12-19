@@ -6,14 +6,11 @@ import { useRoute, navigateTo } from "#imports";
 export type CollectionSummary = {
   id: string;
   name: string;
-  externalCodesEnabled: boolean;
-  inventoryEnabled: boolean;
 };
 
 const collections = ref<CollectionSummary[]>([]);
 const selectedId = ref<string | null>(null);
 const refreshing = ref(false);
-const loaded = ref(false);
 
 export const useCollections = () => {
   const load = async () => {
@@ -41,12 +38,7 @@ export const useCollections = () => {
       console.debug("[useCollections] Fetching all groups");
       const { data: allGroups } = await api.group.getAll();
       const available = Array.isArray(allGroups)
-        ? allGroups.map(g => ({
-            id: g.id,
-            name: g.name,
-            externalCodesEnabled: g.externalCodesEnabled === true,
-            inventoryEnabled: g.inventoryEnabled === true,
-          }))
+        ? (allGroups as Array<{ id: string; name: string }>).map(g => ({ id: g.id, name: g.name }))
         : [];
 
       collections.value = available;
@@ -94,7 +86,6 @@ export const useCollections = () => {
       console.error("[useCollections] Error loading collections:", e);
     } finally {
       refreshing.value = false;
-      loaded.value = true;
       console.debug("[useCollections] Load complete", { selectedId: selectedId.value });
     }
   };
@@ -113,18 +104,6 @@ export const useCollections = () => {
     set(null);
   };
 
-  /**
-   * Loads the collections once if nothing has loaded them yet. The sidebar's
-   * collection selector normally does this, but on small screens the sidebar
-   * is not mounted until it is opened, so per-collection settings read on a
-   * page would otherwise stay unknown.
-   */
-  const ensureLoaded = () => {
-    if (import.meta.client && !loaded.value && !refreshing.value) {
-      void load();
-    }
-  };
-
   const selectedCollection = computed(() => collections.value.find(c => c.id === selectedId.value) ?? null);
 
   return {
@@ -133,7 +112,6 @@ export const useCollections = () => {
     selectedCollection,
     refreshing,
     load,
-    ensureLoaded,
     set,
     clear,
   };

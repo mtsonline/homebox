@@ -16,6 +16,8 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/types"
 )
 
+const customFieldHeaderPrefix = "HB.field."
+
 // IOSheet is the representation of a CSV/TSV sheet that is used for importing/exporting
 // items from homebox. It is used to read/write the data from/to a CSV/TSV file given
 // the standard format of the file.
@@ -24,12 +26,13 @@ import (
 type IOSheet struct {
 	headers []string
 	custom  []int
-	index   map[string]int
+	index   map[string][]int
 	Rows    []ExportCSVRow
 }
 
 func (s *IOSheet) indexHeaders() {
-	s.index = make(map[string]int)
+	s.index = make(map[string][]int, len(s.headers))
+	s.custom = s.custom[:0]
 
 	for i, h := range s.headers {
 		if strings.HasPrefix(h, "HB.field") {
@@ -37,7 +40,7 @@ func (s *IOSheet) indexHeaders() {
 		}
 
 		if strings.HasPrefix(h, "HB.") {
-			s.index[h] = i
+			s.index[h] = append(s.index[h], i)
 		}
 	}
 }
@@ -89,23 +92,16 @@ func (s *IOSheet) findColumnForTag(tag string) (int, bool) {
 	return 0, false
 }
 
-// ExternalCodeColumn is the header of the optional external code column.
-const ExternalCodeColumn = "HB.external_code"
-
-// HasExternalCodeColumn reports whether the sheet carries the external code
-// column. Imports without it must leave existing codes untouched.
-func (s *IOSheet) HasExternalCodeColumn() bool {
-	_, ok := s.GetColumn(ExternalCodeColumn)
-	return ok
-}
-
 func (s *IOSheet) GetColumn(str string) (col int, ok bool) {
 	if s.index == nil {
 		s.indexHeaders()
 	}
 
-	col, ok = s.index[str]
-	return
+	columns := s.index[str]
+	if len(columns) == 0 {
+		return 0, false
+	}
+	return columns[len(columns)-1], true
 }
 
 // Read reads a CSV/TSV and populates the "Rows" field with the data from the sheet
@@ -128,6 +124,7 @@ func (s *IOSheet) Read(data io.Reader) error {
 	}
 
 	s.headers = sheet[0]
+	s.indexHeaders()
 	s.Rows = make([]ExportCSVRow, len(sheet)-1)
 
 	for i, row := range sheet[1:] {
@@ -192,7 +189,7 @@ func (s *IOSheet) Read(data io.Reader) error {
 		}
 
 		for _, col := range s.custom {
-			colName := strings.TrimPrefix(s.headers[col], "HB.field.")
+			colName := strings.TrimPrefix(s.headers[col], customFieldHeaderPrefix)
 			customVal := restoreCSVCell(row[col])
 			if customVal == "" {
 				continue
@@ -214,7 +211,8 @@ func (s *IOSheet) Read(data io.Reader) error {
 func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid uuid.UUID, repos *repo.AllRepos, hbURL string) error {
 	s.Rows = make([]ExportCSVRow, len(entities))
 
-	extraHeaders := map[string]struct{}{}
+	maxFieldCounts := map[string]int{}
+	fieldCounts := map[string]int{}
 	entitiesByID := lo.SliceToMap(entities, func(item repo.EntityOut) (uuid.UUID, repo.EntityOut) {
 		return item.ID, item
 	})
@@ -252,8 +250,10 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 
 		url := generateEntityURL(item, hbURL)
 
+		clear(fieldCounts)
 		customFields := lo.Map(item.Fields, func(f repo.EntityFieldData, _ int) ExportItemFields {
-			extraHeaders[f.Name] = struct{}{}
+			fieldCounts[f.Name]++
+			maxFieldCounts[f.Name] = max(maxFieldCounts[f.Name], fieldCounts[f.Name])
 			return ExportItemFields{
 				Name:  f.Name,
 				Value: f.TextValue,
@@ -282,7 +282,6 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 			Manufacturer: item.Manufacturer,
 			ModelNumber:  item.ModelNumber,
 			SerialNumber: item.SerialNumber,
-			ExternalCode: item.ExternalCode,
 
 			LifetimeWarranty: item.LifetimeWarranty,
 			WarrantyExpires:  item.WarrantyExpires,
@@ -299,16 +298,13 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 	}
 
 	// Extract and sort additional headers for deterministic output
-	customHeaders := lo.Keys(extraHeaders)
+	customHeaders := lo.Keys(maxFieldCounts)
 
 	sort.Strings(customHeaders)
 
 	st := reflect.TypeOf(ExportCSVRow{})
 
-	// External codes are opt-in; only emit the column when some entity has
-	// one, so exports of collections that don't use them are unchanged.
-	hasExternalCodes := lo.SomeBy(s.Rows, func(r ExportCSVRow) bool { return r.ExternalCode != "" })
-
+	s.headers = nil
 	// Write headers (use the primary tag when alternatives are provided)
 	for i := 0; i < st.NumField(); i++ {
 		field := st.Field(i)
@@ -316,16 +312,18 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 		if tag == "" || tag == "-" {
 			continue
 		}
-		if tag == ExternalCodeColumn && !hasExternalCodes {
-			continue
-		}
 
 		s.headers = append(s.headers, primaryCSVTag(tag))
 	}
 
-	for _, h := range customHeaders {
-		s.headers = append(s.headers, "HB.field."+h)
+	// Repeated columns retain the original field name. The importer already
+	// reads custom fields by column position, ignoring unused cells.
+	for _, name := range customHeaders {
+		for range maxFieldCounts[name] {
+			s.headers = append(s.headers, customFieldHeaderPrefix+name)
+		}
 	}
+	s.indexHeaders()
 
 	return nil
 }
@@ -346,6 +344,10 @@ func (s *IOSheet) CSV() ([][]string, error) {
 	memcsv := make([][]string, len(s.Rows)+1)
 
 	memcsv[0] = s.headers
+	if s.index == nil {
+		s.indexHeaders()
+	}
+	fieldPositions := map[string]int{}
 
 	// use struct tags in rows to dertmine column order
 	for i, row := range s.Rows {
@@ -397,13 +399,16 @@ func (s *IOSheet) CSV() ([][]string, error) {
 			memcsv[rowIdx][col] = v
 		}
 
+		clear(fieldPositions)
 		for _, f := range row.Fields {
-			col, ok := s.GetColumn("HB.field." + f.Name)
-			if !ok {
+			columns := s.index[customFieldHeaderPrefix+f.Name]
+			pos := fieldPositions[f.Name]
+			if pos >= len(columns) {
 				continue
 			}
 
-			memcsv[i+1][col] = neutralizeCSVCell(f.Value)
+			memcsv[rowIdx][columns[pos]] = neutralizeCSVCell(f.Value)
+			fieldPositions[f.Name] = pos + 1
 		}
 	}
 

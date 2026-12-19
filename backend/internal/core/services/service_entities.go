@@ -11,7 +11,6 @@ import (
 	"github.com/samber/lo"
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services/reporting"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
-	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -169,61 +168,6 @@ func (svc *EntityService) EnsureImportRef(ctx context.Context, gid uuid.UUID) (i
 	return finished, nil
 }
 
-// checkCSVExternalCodes rejects a sheet, before anything is written, when it
-// assigns the same external code to more than one row, or a code that already
-// belongs to an entity the row does not update (matched by import ref).
-// Without this the import would stop half-way with a conflict.
-func (svc *EntityService) checkCSVExternalCodes(ctx context.Context, gid uuid.UUID, rows []reporting.ExportCSVRow) error {
-	seen := make(map[string]int, len(rows))
-	codes := make([]string, 0, len(rows))
-	for i, row := range rows {
-		code := repo.NormalizeExternalCode(row.ExternalCode)
-		if code == "" {
-			continue
-		}
-		if repo.LooksLikeHomeboxLink(code) {
-			return externalCodeRowError(fmt.Sprintf("external code %q in data row %d is a Homebox link and cannot be used as an external code", code, i+1))
-		}
-		if first, dup := seen[code]; dup {
-			return externalCodeRowError(fmt.Sprintf("external code %q is used by data rows %d and %d", code, first+1, i+1))
-		}
-		seen[code] = i
-		codes = append(codes, code)
-	}
-
-	// One query for all codes instead of one per row.
-	owners, err := svc.repo.Entities.ExternalCodeOwners(ctx, gid, codes)
-	if err != nil {
-		return err
-	}
-	for i, row := range rows {
-		code := repo.NormalizeExternalCode(row.ExternalCode)
-		ownerRef, taken := owners[code]
-		if code == "" || !taken {
-			continue
-		}
-		if row.ImportRef != "" && ownerRef == row.ImportRef {
-			continue // the row updates the entity that already has this code
-		}
-		return externalCodeRowError(fmt.Sprintf("external code %q in data row %d is already assigned to another entity", code, i+1))
-	}
-	return nil
-}
-
-func externalCodeRowError(msg string) error {
-	return validate.NewFieldErrors(validate.NewFieldError(reporting.ExternalCodeColumn, msg))
-}
-
-// csvRowExternalCode returns the code to write for a row: nil (keep the
-// current code) when the sheet has no external code column.
-func csvRowExternalCode(hasColumn bool, row reporting.ExportCSVRow) *string {
-	if !hasColumn {
-		return nil
-	}
-	code := row.ExternalCode
-	return &code
-}
-
 func serializeLocation[T ~[]string](location T) string {
 	return strings.Join(location, "/")
 }
@@ -253,14 +197,6 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 	readSpan.SetAttributes(attribute.Int("rows.count", len(sheet.Rows)))
 	readSpan.End()
 	span.SetAttributes(attribute.Int("rows.count", len(sheet.Rows)))
-
-	// Without the column, existing codes are left alone; with it, the sheet is
-	// authoritative (an empty cell removes the code).
-	importExternalCodes := sheet.HasExternalCodeColumn()
-	if err := svc.checkCSVExternalCodes(ctx, gid, sheet.Rows); err != nil {
-		recordServiceSpanError(span, err)
-		return 0, err
-	}
 
 	// ========================================
 	// Tags
@@ -518,8 +454,6 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 			Notes:  row.Notes,
 			Fields: fields,
 		}
-
-		updateEntity.ExternalCode = csvRowExternalCode(importExternalCodes, row)
 
 		_, err = svc.repo.Entities.UpdateByGroup(ctx, gid, updateEntity)
 		if err != nil {

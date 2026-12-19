@@ -75,12 +75,6 @@ type (
 		OnlyWithPhoto    bool    `json:"onlyWithPhoto"`
 		IncludeArchived  bool    `json:"includeArchived"`
 		FilterChildren   bool    `json:"filterChildren"` // when true, only return root entities (no parent)
-		// InventoryDueBefore keeps entities never inventoried or last
-		// inventoried before this time. Zero means no filter.
-		InventoryDueBefore time.Time `json:"inventoryDueBefore"`
-		// InventoryStatus keeps entities whose latest inventory result is one
-		// of these (found, missing, retired).
-		InventoryStatus []string `json:"inventoryStatus"`
 	}
 
 	DuplicateOptions struct {
@@ -92,9 +86,9 @@ type (
 
 	EntityFieldData struct {
 		ID           uuid.UUID `json:"id,omitempty"`
-		Type         string    `json:"type"`
-		Name         string    `json:"name"`
-		TextValue    string    `json:"textValue"`
+		Type         string    `json:"type"         validate:"entity_field_type"`
+		Name         string    `json:"name"         validate:"required,max_bytes=255"`
+		TextValue    string    `json:"textValue"    validate:"max_bytes=500"`
 		NumberValue  int       `json:"numberValue"`
 		BooleanValue bool      `json:"booleanValue"`
 	}
@@ -114,12 +108,10 @@ type (
 		// barcode product-search import flow (#1578).
 		ModelNumber  string `json:"modelNumber"  validate:"max=255" extensions:"x-nullable,x-omitempty"`
 		Manufacturer string `json:"manufacturer" validate:"max=255" extensions:"x-nullable,x-omitempty"`
-		// ExternalCode is a pre-existing third-party code (QR code, barcode,
-		// asset tag). Unique within the group; empty means none.
-		ExternalCode string `json:"externalCode" validate:"max=255" extensions:"x-nullable,x-omitempty"`
 
 		// Edges
-		TagIDs []uuid.UUID `json:"tagIds"`
+		TagIDs []uuid.UUID       `json:"tagIds"`
+		Fields []EntityFieldData `json:"fields,omitempty" validate:"dive" extensions:"x-nullable,x-omitempty"`
 	}
 
 	EntityUpdate struct {
@@ -140,13 +132,9 @@ type (
 		SoldNotes       string `json:"soldNotes"`
 		// Extras
 		Notes string `json:"notes"`
-
-		// ExternalCode is optional. Omitted or null keeps the current code and
-		// "" removes it, so clients that predate the field don't wipe it.
-		ExternalCode *string `json:"externalCode,omitempty" extensions:"x-nullable,x-omitempty"`
 		// Edges
 		TagIDs        []uuid.UUID       `json:"tagIds"`
-		Fields        []EntityFieldData `json:"fields"`
+		Fields        []EntityFieldData `json:"fields"        validate:"dive"`
 		AssetID       AssetID           `json:"assetId"       swaggertype:"string"`
 		Quantity      float64           `json:"quantity"`
 		PurchasePrice float64           `json:"purchasePrice" extensions:"x-nullable,x-omitempty"`
@@ -173,9 +161,6 @@ type (
 		LocationID   uuid.UUID   `json:"locationId"         extensions:"x-nullable,x-omitempty"`
 		EntityTypeID uuid.UUID   `json:"entityTypeId"       extensions:"x-nullable,x-omitempty"`
 		TagIDs       []uuid.UUID `json:"tagIds"             extensions:"x-nullable,x-omitempty"`
-		// ExternalCode is optional. Omitted or null leaves it unchanged and
-		// "" removes it.
-		ExternalCode *string `json:"externalCode,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 
 	EntitySummary struct {
@@ -189,11 +174,6 @@ type (
 		Archived    bool      `json:"archived"`
 		CreatedAt   time.Time `json:"createdAt"`
 		UpdatedAt   time.Time `json:"updatedAt"`
-		// ExternalCode is empty when the entity has none.
-		ExternalCode string `json:"externalCode"`
-		// Latest inventory check; both nil when never inventoried.
-		LastInventoriedAt *time.Time `json:"lastInventoriedAt,omitempty" extensions:"x-nullable,x-omitempty"`
-		InventoryStatus   *string    `json:"inventoryStatus,omitempty"   extensions:"x-nullable,x-omitempty"`
 
 		PurchasePrice float64 `json:"purchasePrice"`
 
@@ -261,10 +241,6 @@ type (
 		// Container-specific fields (for entities whose entity_type.is_location = true)
 		Children   []EntitySummary `json:"children,omitempty"`
 		TotalPrice float64         `json:"totalPrice,omitempty"`
-
-		// LastInventoriedBy is who did the latest inventory check; nil when
-		// never inventoried or that user was deleted.
-		LastInventoriedBy *InventoryUser `json:"lastInventoriedBy,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 
 	// EntityOutCount is used for container listing with child count.
@@ -320,11 +296,7 @@ func mapEntitySummary(e *ent.Entity) EntitySummary {
 		CreatedAt:     e.CreatedAt,
 		UpdatedAt:     e.UpdatedAt,
 		Archived:      e.Archived,
-		ExternalCode:  lo.FromPtr(e.ExternalCode),
 		PurchasePrice: e.PurchasePrice,
-
-		LastInventoriedAt: e.LastInventoriedAt,
-		InventoryStatus:   inventoryStatusPtr(e.InventoryStatus),
 
 		// Edges
 		Parent:     parent,
@@ -389,7 +361,6 @@ func mapEntityOut(e *ent.Entity) EntityOut {
 	}
 
 	return EntityOut{
-		LastInventoriedBy:        mapInventoryUser(e.Edges.LastInventoriedBy),
 		Parent:                   parent,
 		AssetID:                  AssetID(e.AssetID),
 		EntitySummary:            mapEntitySummary(e),
@@ -532,7 +503,6 @@ func (r *EntityRepository) getOneTx(ctx context.Context, tx *ent.Tx, where ...pr
 			})
 		}).
 		WithAttachments().
-		WithLastInventoriedBy().
 		Only(ctx)
 	if err != nil {
 		recordSpanError(span, err)
@@ -880,11 +850,6 @@ func applyEntityOrder(qb *ent.EntityQuery, gid uuid.UUID, q EntityQuery) (*ent.E
 		orderBy = entity.FieldArchived
 	case "purchasePrice":
 		orderBy = entity.FieldPurchasePrice
-	case "lastInventoriedAt":
-		// Never-inventoried entities (NULL) first when ascending, so a
-		// stocktake list starts with what is most overdue.
-		desc := q.OrderDirection == "desc"
-		return qb.Order(orderByNullable(entity.FieldLastInventoriedAt, desc)), entity.FieldLastInventoriedAt
 	case "location":
 		// Sort by the name of the nearest location ancestor.
 		return qb.Order(orderByLocation(gid, q.OrderDirection == "desc")), "location"
@@ -1007,8 +972,6 @@ func (r *EntityRepository) QueryByGroup(ctx context.Context, gid uuid.UUID, q En
 		if len(q.ParentItemIDs) > 0 {
 			andPredicates = append(andPredicates, entity.HasParentWith(entity.IDIn(q.ParentItemIDs...)))
 		}
-
-		andPredicates = append(andPredicates, inventoryPredicates(q)...)
 	}
 
 	if len(andPredicates) > 0 {
@@ -1371,6 +1334,7 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 			attribute.Bool("entity.parent_id.set", data.ParentID != uuid.Nil),
 			attribute.Bool("entity.entity_type_id.set", data.EntityTypeID != uuid.Nil),
 			attribute.Int("entity.tags.count", len(data.TagIDs)),
+			attribute.Int("entity.fields.count", len(data.Fields)),
 			attribute.Int64("entity.asset_id", int64(data.AssetID)),
 		))
 	defer span.End()
@@ -1397,30 +1361,43 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 		return EntityOut{}, err
 	}
 
-	externalCode, err := validateExternalCode(data.ExternalCode)
-	if err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
-	}
-	if err := assertExternalCodeAvailable(ctx, r.db.Entity, gid, uuid.Nil, externalCode); err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
-	}
-
 	parentID, locationOverride, err := resolveLocationOverride(ctx, r.db.Entity, gid, uuid.Nil, data.ParentID, data.LocationID)
 	if err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
 
-	q := r.db.Entity.Create().
+	entityTypeID := data.EntityTypeID
+	if entityTypeID == uuid.Nil {
+		// Resolve through the pool before holding a transaction connection.
+		entityTypeID, err = r.resolveDefaultEntityType(ctx, gid, false)
+		if err != nil {
+			recordSpanError(span, err)
+			return EntityOut{}, err
+		}
+	}
+
+	tx, err := r.db.Tx(ctx)
+	if err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			if rollbackErr := tx.Rollback(); rollbackErr != nil {
+				log.Warn().Err(rollbackErr).Msg("failed to rollback transaction during entity creation")
+			}
+		}
+	}()
+
+	q := tx.Entity.Create().
 		SetImportRef(data.ImportRef).
 		SetName(data.Name).
 		SetQuantity(data.Quantity).
 		SetDescription(data.Description).
 		SetModelNumber(data.ModelNumber).
 		SetManufacturer(data.Manufacturer).
-		SetNillableExternalCode(externalCode).
 		SetGroupID(gid).
 		SetAssetID(int64(data.AssetID))
 
@@ -1432,17 +1409,7 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 		q.SetLocationID(locationOverride)
 	}
 
-	if data.EntityTypeID != uuid.Nil {
-		q.SetEntityTypeID(data.EntityTypeID)
-	} else {
-		// Auto-resolve default "Item" entity type for the group
-		etID, err := r.resolveDefaultEntityType(ctx, gid, false)
-		if err != nil {
-			recordSpanError(span, err)
-			return EntityOut{}, err
-		}
-		q.SetEntityTypeID(etID)
-	}
+	q.SetEntityTypeID(entityTypeID)
 
 	if len(data.TagIDs) > 0 {
 		q.AddTagIDs(data.TagIDs...)
@@ -1450,10 +1417,35 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 
 	result, err := q.Save(ctx)
 	if err != nil {
-		err = mapExternalCodeConstraintErr(err, externalCode)
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
+
+	for _, field := range data.Fields {
+		builder := tx.EntityField.Create().
+			SetEntityID(result.ID).
+			SetType(entityfield.Type(field.Type)).
+			SetName(field.Name)
+		switch field.Type {
+		case "number":
+			builder.SetNumberValue(field.NumberValue)
+		case "boolean":
+			builder.SetBooleanValue(field.BooleanValue)
+		default:
+			builder.SetTextValue(field.TextValue)
+		}
+		if _, err = builder.Save(ctx); err != nil {
+			wrapped := fmt.Errorf("failed to create field %s: %w", field.Name, err)
+			recordSpanError(span, wrapped)
+			return EntityOut{}, wrapped
+		}
+	}
+
+	if err = tx.Commit(); err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
+	committed = true
 
 	span.SetAttributes(
 		attribute.String("entity.id", result.ID.String()),
@@ -1471,7 +1463,6 @@ type EntityCreateFromTemplate struct {
 	Description      string
 	Manufacturer     string
 	ModelNumber      string
-	ExternalCode     string
 	WarrantyDetails  string
 	TagIDs           []uuid.UUID
 	Fields           []EntityFieldData
@@ -1513,16 +1504,6 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 		return EntityOut{}, err
 	}
 	if err := assertTagsInGroup(ctx, r.db.Tag, gid, data.TagIDs); err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
-	}
-
-	externalCode, err := validateExternalCode(data.ExternalCode)
-	if err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
-	}
-	if err := assertExternalCodeAvailable(ctx, r.db.Entity, gid, uuid.Nil, externalCode); err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
@@ -1583,7 +1564,6 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 		SetInsured(data.Insured).
 		SetManufacturer(data.Manufacturer).
 		SetModelNumber(data.ModelNumber).
-		SetNillableExternalCode(externalCode).
 		SetLifetimeWarranty(data.LifetimeWarranty).
 		SetWarrantyDetails(data.WarrantyDetails)
 
@@ -1603,7 +1583,6 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 
 	_, err = entityBuilder.Save(entityCtx)
 	if err != nil {
-		err = mapExternalCodeConstraintErr(err, externalCode)
 		recordSpanError(entitySpan, err)
 		entitySpan.End()
 		recordSpanError(span, err)
@@ -1615,12 +1594,19 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 		fieldsCtx, fieldsSpan := entityTracer().Start(ctx, "repo.EntityRepository.CreateFromTemplate.fields",
 			trace.WithAttributes(attribute.Int("fields.count", len(data.Fields))))
 		for _, field := range data.Fields {
-			_, err = tx.EntityField.Create().
+			fieldBuilder := tx.EntityField.Create().
 				SetEntityID(newEntityID).
 				SetType(entityfield.Type(field.Type)).
-				SetName(field.Name).
-				SetTextValue(field.TextValue).
-				Save(fieldsCtx)
+				SetName(field.Name)
+			switch field.Type {
+			case "number":
+				fieldBuilder.SetNumberValue(field.NumberValue)
+			case "boolean":
+				fieldBuilder.SetBooleanValue(field.BooleanValue)
+			default:
+				fieldBuilder.SetTextValue(field.TextValue)
+			}
+			_, err = fieldBuilder.Save(fieldsCtx)
 			if err != nil {
 				wrapped := fmt.Errorf("failed to create field %s: %w", field.Name, err)
 				recordSpanError(fieldsSpan, wrapped)
@@ -1939,12 +1925,6 @@ func (r *EntityRepository) UpdateByGroup(ctx context.Context, gid uuid.UUID, dat
 		return EntityOut{}, err
 	}
 
-	externalCode, err := validateExternalCodeChange(ctx, r.db.Entity, gid, data.ID, data.ExternalCode)
-	if err != nil {
-		recordSpanError(span, err)
-		return EntityOut{}, err
-	}
-
 	// parentID may come back rewritten; see repo_entity_location.go.
 	parentID, locationOverride, err := resolveLocationOverride(ctx, r.db.Entity, gid, data.ID, data.ParentID, data.LocationID)
 	if err != nil {
@@ -1997,8 +1977,6 @@ func (r *EntityRepository) UpdateByGroup(ctx context.Context, gid uuid.UUID, dat
 		q.SetEntityTypeID(data.EntityTypeID)
 	}
 
-	applyExternalCodeChange(q.Mutation(), data.ExternalCode, externalCode)
-
 	tagsCtx, tagsSpan := entityTracer().Start(ctx, "repo.EntityRepository.UpdateByGroup.tags")
 	currentTags, err := r.db.Entity.Query().
 		Where(entity.ID(data.ID), entity.HasGroupWith(group.ID(gid))).
@@ -2047,7 +2025,6 @@ func (r *EntityRepository) UpdateByGroup(ctx context.Context, gid uuid.UUID, dat
 	_, execSpan := entityTracer().Start(ctx, "repo.EntityRepository.UpdateByGroup.exec")
 	err = q.Exec(ctx)
 	if err != nil {
-		err = mapExternalCodeConstraintErr(err, externalCode)
 		recordSpanError(execSpan, err)
 		execSpan.End()
 		recordSpanError(span, err)
@@ -2249,7 +2226,6 @@ func (r *EntityRepository) Patch(ctx context.Context, gid, id uuid.UUID, data En
 			attribute.Bool("patch.parent_id.set", data.ParentID != uuid.Nil),
 			attribute.Bool("patch.entity_type_id.set", data.EntityTypeID != uuid.Nil),
 			attribute.Bool("patch.tag_ids.set", data.TagIDs != nil),
-			attribute.Bool("patch.external_code.set", data.ExternalCode != nil),
 		))
 	defer span.End()
 
@@ -2363,17 +2339,9 @@ func (r *EntityRepository) Patch(ctx context.Context, gid, id uuid.UUID, data En
 		q.SetEntityTypeID(data.EntityTypeID)
 	}
 
-	externalCode, err := validateExternalCodeChange(ctx, tx.Entity, gid, id, data.ExternalCode)
-	if err != nil {
-		recordSpanError(span, err)
-		return err
-	}
-	applyExternalCodeChange(q.Mutation(), data.ExternalCode, externalCode)
-
 	_, execSpan := entityTracer().Start(ctx, "repo.EntityRepository.Patch.exec")
 	err = q.Exec(ctx)
 	if err != nil {
-		err = mapExternalCodeConstraintErr(err, externalCode)
 		recordSpanError(execSpan, err)
 		execSpan.End()
 		recordSpanError(span, err)

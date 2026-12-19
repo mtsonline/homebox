@@ -72,34 +72,6 @@ func (_u *GroupUpdate) SetNillableCurrency(v *string) *GroupUpdate {
 	return _u
 }
 
-// SetExternalCodesEnabled sets the "external_codes_enabled" field.
-func (_u *GroupUpdate) SetExternalCodesEnabled(v bool) *GroupUpdate {
-	_u.mutation.SetExternalCodesEnabled(v)
-	return _u
-}
-
-// SetNillableExternalCodesEnabled sets the "external_codes_enabled" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableExternalCodesEnabled(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetExternalCodesEnabled(*v)
-	}
-	return _u
-}
-
-// SetInventoryEnabled sets the "inventory_enabled" field.
-func (_u *GroupUpdate) SetInventoryEnabled(v bool) *GroupUpdate {
-	_u.mutation.SetInventoryEnabled(v)
-	return _u
-}
-
-// SetNillableInventoryEnabled sets the "inventory_enabled" field if the given value is not nil.
-func (_u *GroupUpdate) SetNillableInventoryEnabled(v *bool) *GroupUpdate {
-	if v != nil {
-		_u.SetInventoryEnabled(*v)
-	}
-	return _u
-}
-
 // AddUserIDs adds the "users" edge to the User entity by IDs.
 func (_u *GroupUpdate) AddUserIDs(ids ...uuid.UUID) *GroupUpdate {
 	_u.mutation.AddUserIDs(ids...)
@@ -495,12 +467,6 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(group.FieldCurrency, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.ExternalCodesEnabled(); ok {
-		_spec.SetField(group.FieldExternalCodesEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.InventoryEnabled(); ok {
-		_spec.SetField(group.FieldInventoryEnabled, field.TypeBool, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -973,34 +939,6 @@ func (_u *GroupUpdateOne) SetNillableCurrency(v *string) *GroupUpdateOne {
 	return _u
 }
 
-// SetExternalCodesEnabled sets the "external_codes_enabled" field.
-func (_u *GroupUpdateOne) SetExternalCodesEnabled(v bool) *GroupUpdateOne {
-	_u.mutation.SetExternalCodesEnabled(v)
-	return _u
-}
-
-// SetNillableExternalCodesEnabled sets the "external_codes_enabled" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableExternalCodesEnabled(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetExternalCodesEnabled(*v)
-	}
-	return _u
-}
-
-// SetInventoryEnabled sets the "inventory_enabled" field.
-func (_u *GroupUpdateOne) SetInventoryEnabled(v bool) *GroupUpdateOne {
-	_u.mutation.SetInventoryEnabled(v)
-	return _u
-}
-
-// SetNillableInventoryEnabled sets the "inventory_enabled" field if the given value is not nil.
-func (_u *GroupUpdateOne) SetNillableInventoryEnabled(v *bool) *GroupUpdateOne {
-	if v != nil {
-		_u.SetInventoryEnabled(*v)
-	}
-	return _u
-}
-
 // AddUserIDs adds the "users" edge to the User entity by IDs.
 func (_u *GroupUpdateOne) AddUserIDs(ids ...uuid.UUID) *GroupUpdateOne {
 	_u.mutation.AddUserIDs(ids...)
@@ -1426,12 +1364,6 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(group.FieldCurrency, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.ExternalCodesEnabled(); ok {
-		_spec.SetField(group.FieldExternalCodesEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.InventoryEnabled(); ok {
-		_spec.SetField(group.FieldInventoryEnabled, field.TypeBool, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{

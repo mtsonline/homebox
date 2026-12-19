@@ -7,6 +7,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -305,6 +306,79 @@ func TestCSVExportImportPreservesItemParent(t *testing.T) {
 	assert.Equal(t, "Toolbox", importedChild.Parent.Name)
 }
 
+func TestCSVExportImportPreservesRepeatedCustomFields(t *testing.T) {
+	const (
+		importRef = "pressing-ref"
+		matrix    = "Matrix / Runout"
+		pressedBy = "Pressed By"
+	)
+	ctx := t.Context()
+	src, err := tRepos.Groups.GroupCreate(ctx, "csv-fields-src-"+fk.Str(4), uuid.Nil)
+	require.NoError(t, err)
+	dst, err := tRepos.Groups.GroupCreate(ctx, "csv-fields-dst-"+fk.Str(4), uuid.Nil)
+	require.NoError(t, err)
+
+	locationType, err := tRepos.EntityTypes.GetDefault(ctx, src.ID, true)
+	require.NoError(t, err)
+	location, err := tRepos.Entities.Create(ctx, src.ID, repo.EntityCreate{
+		Name:         "Record shelf",
+		EntityTypeID: locationType.ID,
+	})
+	require.NoError(t, err)
+
+	fields := []repo.EntityFieldData{
+		{Name: matrix, Type: "text", TextValue: "SIDE A-1"},
+		{Name: matrix, Type: "text", TextValue: "SIDE B-2"},
+		{Name: pressedBy, Type: "text", TextValue: "Plant A, Berlin"},
+		{Name: pressedBy, Type: "text", TextValue: "Plant B"},
+	}
+	_, err = tRepos.Entities.Create(ctx, src.ID, repo.EntityCreate{
+		Name:      "Original pressing",
+		ImportRef: importRef,
+		Quantity:  1,
+		ParentID:  location.ID,
+		Fields:    fields,
+	})
+	require.NoError(t, err)
+
+	rows, err := tSvc.Entities.ExportCSV(ctx, src.ID, "https://homebox.example")
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	refCol := slices.Index(rows[0], "HB.import_ref")
+	require.GreaterOrEqual(t, refCol, 0)
+	// Only import the pressing; CSV imports create locations from HB.location.
+	importRows := [][]string{rows[0]}
+	for _, row := range rows[1:] {
+		if row[refCol] == importRef {
+			importRows = append(importRows, row)
+		}
+	}
+	require.Len(t, importRows, 2)
+
+	var file bytes.Buffer
+	require.NoError(t, csv.NewWriter(&file).WriteAll(importRows))
+
+	// A repeated import updates the same item without accumulating field copies.
+	var importedID uuid.UUID
+	for run := range 2 {
+		count, err := tSvc.Entities.CsvImport(ctx, dst.ID, bytes.NewReader(file.Bytes()))
+		require.NoError(t, err)
+		require.Equal(t, 1, count)
+
+		got, err := tRepos.Entities.GetByRef(ctx, dst.ID, importRef)
+		require.NoError(t, err)
+		if run == 0 {
+			importedID = got.ID
+		} else {
+			assert.Equal(t, importedID, got.ID)
+		}
+		for i := range got.Fields {
+			got.Fields[i].ID = uuid.Nil
+		}
+		assert.ElementsMatch(t, fields, got.Fields)
+	}
+}
+
 func TestCSVImportRejectsSelfParentRef(t *testing.T) {
 	ctx := context.Background()
 
@@ -588,7 +662,7 @@ func TestImportRejectsForeignKeyOutsideArchive(t *testing.T) {
 
 // TestExportTablesCoverAllForeignKeys guards against schema drift: every FK
 // column the destination database has on an exported table must be handled
-// by the tableSpec (group/user/fk/defer/null). A FK column the spec does not know
+// by the tableSpec (group/user/fk/defer). A FK column the spec does not know
 // about would otherwise be inserted verbatim from the archive — which is
 // exactly what rejectUnmappedFKColumns refuses at import time, so this test
 // makes a legitimate export carrying such a column fail here first.
@@ -611,9 +685,6 @@ func TestExportTablesCoverAllForeignKeys(t *testing.T) {
 			known[c] = struct{}{}
 		}
 		for c := range spec.deferCols {
-			known[c] = struct{}{}
-		}
-		for _, c := range spec.nullCols {
 			known[c] = struct{}{}
 		}
 		for col := range dbFKs {

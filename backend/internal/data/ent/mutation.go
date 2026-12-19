@@ -25,7 +25,6 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/federatedtoken"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/groupinvitationtoken"
-	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/labeltemplate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/maintenanceentry"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/notifier"
@@ -60,7 +59,6 @@ const (
 	TypeFederatedToken       = "FederatedToken"
 	TypeGroup                = "Group"
 	TypeGroupInvitationToken = "GroupInvitationToken"
-	TypeInventoryEvent       = "InventoryEvent"
 	TypeLabelTemplate        = "LabelTemplate"
 	TypeMaintenanceEntry     = "MaintenanceEntry"
 	TypeNotifier             = "Notifier"
@@ -2639,7 +2637,6 @@ type EntityMutation struct {
 	serial_number               *string
 	model_number                *string
 	manufacturer                *string
-	external_code               *string
 	lifetime_warranty           *bool
 	warranty_expires            *time.Time
 	warranty_details            *string
@@ -2653,8 +2650,6 @@ type EntityMutation struct {
 	sold_price                  *float64
 	addsold_price               *float64
 	sold_notes                  *string
-	last_inventoried_at         *time.Time
-	inventory_status            *entity.InventoryStatus
 	clearedFields               map[string]struct{}
 	group                       *uuid.UUID
 	clearedgroup                bool
@@ -2682,11 +2677,6 @@ type EntityMutation struct {
 	attachments                 map[uuid.UUID]struct{}
 	removedattachments          map[uuid.UUID]struct{}
 	clearedattachments          bool
-	inventory_events            map[uuid.UUID]struct{}
-	removedinventory_events     map[uuid.UUID]struct{}
-	clearedinventory_events     bool
-	last_inventoried_by         *uuid.UUID
-	clearedlast_inventoried_by  bool
 	done                        bool
 	oldValue                    func(context.Context) (*Entity, error)
 	predicates                  []predicate.Entity
@@ -3418,55 +3408,6 @@ func (m *EntityMutation) ResetManufacturer() {
 	delete(m.clearedFields, entity.FieldManufacturer)
 }
 
-// SetExternalCode sets the "external_code" field.
-func (m *EntityMutation) SetExternalCode(s string) {
-	m.external_code = &s
-}
-
-// ExternalCode returns the value of the "external_code" field in the mutation.
-func (m *EntityMutation) ExternalCode() (r string, exists bool) {
-	v := m.external_code
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldExternalCode returns the old "external_code" field's value of the Entity entity.
-// If the Entity object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EntityMutation) OldExternalCode(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldExternalCode is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldExternalCode requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldExternalCode: %w", err)
-	}
-	return oldValue.ExternalCode, nil
-}
-
-// ClearExternalCode clears the value of the "external_code" field.
-func (m *EntityMutation) ClearExternalCode() {
-	m.external_code = nil
-	m.clearedFields[entity.FieldExternalCode] = struct{}{}
-}
-
-// ExternalCodeCleared returns if the "external_code" field was cleared in this mutation.
-func (m *EntityMutation) ExternalCodeCleared() bool {
-	_, ok := m.clearedFields[entity.FieldExternalCode]
-	return ok
-}
-
-// ResetExternalCode resets all changes to the "external_code" field.
-func (m *EntityMutation) ResetExternalCode() {
-	m.external_code = nil
-	delete(m.clearedFields, entity.FieldExternalCode)
-}
-
 // SetLifetimeWarranty sets the "lifetime_warranty" field.
 func (m *EntityMutation) SetLifetimeWarranty(b bool) {
 	m.lifetime_warranty = &b
@@ -3994,153 +3935,6 @@ func (m *EntityMutation) ResetSoldNotes() {
 	delete(m.clearedFields, entity.FieldSoldNotes)
 }
 
-// SetLastInventoriedAt sets the "last_inventoried_at" field.
-func (m *EntityMutation) SetLastInventoriedAt(t time.Time) {
-	m.last_inventoried_at = &t
-}
-
-// LastInventoriedAt returns the value of the "last_inventoried_at" field in the mutation.
-func (m *EntityMutation) LastInventoriedAt() (r time.Time, exists bool) {
-	v := m.last_inventoried_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldLastInventoriedAt returns the old "last_inventoried_at" field's value of the Entity entity.
-// If the Entity object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EntityMutation) OldLastInventoriedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldLastInventoriedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldLastInventoriedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldLastInventoriedAt: %w", err)
-	}
-	return oldValue.LastInventoriedAt, nil
-}
-
-// ClearLastInventoriedAt clears the value of the "last_inventoried_at" field.
-func (m *EntityMutation) ClearLastInventoriedAt() {
-	m.last_inventoried_at = nil
-	m.clearedFields[entity.FieldLastInventoriedAt] = struct{}{}
-}
-
-// LastInventoriedAtCleared returns if the "last_inventoried_at" field was cleared in this mutation.
-func (m *EntityMutation) LastInventoriedAtCleared() bool {
-	_, ok := m.clearedFields[entity.FieldLastInventoriedAt]
-	return ok
-}
-
-// ResetLastInventoriedAt resets all changes to the "last_inventoried_at" field.
-func (m *EntityMutation) ResetLastInventoriedAt() {
-	m.last_inventoried_at = nil
-	delete(m.clearedFields, entity.FieldLastInventoriedAt)
-}
-
-// SetLastInventoriedByID sets the "last_inventoried_by_id" field.
-func (m *EntityMutation) SetLastInventoriedByID(u uuid.UUID) {
-	m.last_inventoried_by = &u
-}
-
-// LastInventoriedByID returns the value of the "last_inventoried_by_id" field in the mutation.
-func (m *EntityMutation) LastInventoriedByID() (r uuid.UUID, exists bool) {
-	v := m.last_inventoried_by
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldLastInventoriedByID returns the old "last_inventoried_by_id" field's value of the Entity entity.
-// If the Entity object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EntityMutation) OldLastInventoriedByID(ctx context.Context) (v *uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldLastInventoriedByID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldLastInventoriedByID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldLastInventoriedByID: %w", err)
-	}
-	return oldValue.LastInventoriedByID, nil
-}
-
-// ClearLastInventoriedByID clears the value of the "last_inventoried_by_id" field.
-func (m *EntityMutation) ClearLastInventoriedByID() {
-	m.last_inventoried_by = nil
-	m.clearedFields[entity.FieldLastInventoriedByID] = struct{}{}
-}
-
-// LastInventoriedByIDCleared returns if the "last_inventoried_by_id" field was cleared in this mutation.
-func (m *EntityMutation) LastInventoriedByIDCleared() bool {
-	_, ok := m.clearedFields[entity.FieldLastInventoriedByID]
-	return ok
-}
-
-// ResetLastInventoriedByID resets all changes to the "last_inventoried_by_id" field.
-func (m *EntityMutation) ResetLastInventoriedByID() {
-	m.last_inventoried_by = nil
-	delete(m.clearedFields, entity.FieldLastInventoriedByID)
-}
-
-// SetInventoryStatus sets the "inventory_status" field.
-func (m *EntityMutation) SetInventoryStatus(es entity.InventoryStatus) {
-	m.inventory_status = &es
-}
-
-// InventoryStatus returns the value of the "inventory_status" field in the mutation.
-func (m *EntityMutation) InventoryStatus() (r entity.InventoryStatus, exists bool) {
-	v := m.inventory_status
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldInventoryStatus returns the old "inventory_status" field's value of the Entity entity.
-// If the Entity object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EntityMutation) OldInventoryStatus(ctx context.Context) (v *entity.InventoryStatus, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldInventoryStatus is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldInventoryStatus requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldInventoryStatus: %w", err)
-	}
-	return oldValue.InventoryStatus, nil
-}
-
-// ClearInventoryStatus clears the value of the "inventory_status" field.
-func (m *EntityMutation) ClearInventoryStatus() {
-	m.inventory_status = nil
-	m.clearedFields[entity.FieldInventoryStatus] = struct{}{}
-}
-
-// InventoryStatusCleared returns if the "inventory_status" field was cleared in this mutation.
-func (m *EntityMutation) InventoryStatusCleared() bool {
-	_, ok := m.clearedFields[entity.FieldInventoryStatus]
-	return ok
-}
-
-// ResetInventoryStatus resets all changes to the "inventory_status" field.
-func (m *EntityMutation) ResetInventoryStatus() {
-	m.inventory_status = nil
-	delete(m.clearedFields, entity.FieldInventoryStatus)
-}
-
 // SetGroupID sets the "group" edge to the Group entity by id.
 func (m *EntityMutation) SetGroupID(id uuid.UUID) {
 	m.group = &id
@@ -4621,87 +4415,6 @@ func (m *EntityMutation) ResetAttachments() {
 	m.removedattachments = nil
 }
 
-// AddInventoryEventIDs adds the "inventory_events" edge to the InventoryEvent entity by ids.
-func (m *EntityMutation) AddInventoryEventIDs(ids ...uuid.UUID) {
-	if m.inventory_events == nil {
-		m.inventory_events = make(map[uuid.UUID]struct{})
-	}
-	for i := range ids {
-		m.inventory_events[ids[i]] = struct{}{}
-	}
-}
-
-// ClearInventoryEvents clears the "inventory_events" edge to the InventoryEvent entity.
-func (m *EntityMutation) ClearInventoryEvents() {
-	m.clearedinventory_events = true
-}
-
-// InventoryEventsCleared reports if the "inventory_events" edge to the InventoryEvent entity was cleared.
-func (m *EntityMutation) InventoryEventsCleared() bool {
-	return m.clearedinventory_events
-}
-
-// RemoveInventoryEventIDs removes the "inventory_events" edge to the InventoryEvent entity by IDs.
-func (m *EntityMutation) RemoveInventoryEventIDs(ids ...uuid.UUID) {
-	if m.removedinventory_events == nil {
-		m.removedinventory_events = make(map[uuid.UUID]struct{})
-	}
-	for i := range ids {
-		delete(m.inventory_events, ids[i])
-		m.removedinventory_events[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedInventoryEvents returns the removed IDs of the "inventory_events" edge to the InventoryEvent entity.
-func (m *EntityMutation) RemovedInventoryEventsIDs() (ids []uuid.UUID) {
-	for id := range m.removedinventory_events {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// InventoryEventsIDs returns the "inventory_events" edge IDs in the mutation.
-func (m *EntityMutation) InventoryEventsIDs() (ids []uuid.UUID) {
-	for id := range m.inventory_events {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetInventoryEvents resets all changes to the "inventory_events" edge.
-func (m *EntityMutation) ResetInventoryEvents() {
-	m.inventory_events = nil
-	m.clearedinventory_events = false
-	m.removedinventory_events = nil
-}
-
-// ClearLastInventoriedBy clears the "last_inventoried_by" edge to the User entity.
-func (m *EntityMutation) ClearLastInventoriedBy() {
-	m.clearedlast_inventoried_by = true
-	m.clearedFields[entity.FieldLastInventoriedByID] = struct{}{}
-}
-
-// LastInventoriedByCleared reports if the "last_inventoried_by" edge to the User entity was cleared.
-func (m *EntityMutation) LastInventoriedByCleared() bool {
-	return m.LastInventoriedByIDCleared() || m.clearedlast_inventoried_by
-}
-
-// LastInventoriedByIDs returns the "last_inventoried_by" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// LastInventoriedByID instead. It exists only for internal usage by the builders.
-func (m *EntityMutation) LastInventoriedByIDs() (ids []uuid.UUID) {
-	if id := m.last_inventoried_by; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetLastInventoriedBy resets all changes to the "last_inventoried_by" edge.
-func (m *EntityMutation) ResetLastInventoriedBy() {
-	m.last_inventoried_by = nil
-	m.clearedlast_inventoried_by = false
-}
-
 // Where appends a list predicates to the EntityMutation builder.
 func (m *EntityMutation) Where(ps ...predicate.Entity) {
 	m.predicates = append(m.predicates, ps...)
@@ -4736,7 +4449,7 @@ func (m *EntityMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EntityMutation) Fields() []string {
-	fields := make([]string, 0, 29)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, entity.FieldCreatedAt)
 	}
@@ -4779,9 +4492,6 @@ func (m *EntityMutation) Fields() []string {
 	if m.manufacturer != nil {
 		fields = append(fields, entity.FieldManufacturer)
 	}
-	if m.external_code != nil {
-		fields = append(fields, entity.FieldExternalCode)
-	}
 	if m.lifetime_warranty != nil {
 		fields = append(fields, entity.FieldLifetimeWarranty)
 	}
@@ -4814,15 +4524,6 @@ func (m *EntityMutation) Fields() []string {
 	}
 	if m.sold_notes != nil {
 		fields = append(fields, entity.FieldSoldNotes)
-	}
-	if m.last_inventoried_at != nil {
-		fields = append(fields, entity.FieldLastInventoriedAt)
-	}
-	if m.last_inventoried_by != nil {
-		fields = append(fields, entity.FieldLastInventoriedByID)
-	}
-	if m.inventory_status != nil {
-		fields = append(fields, entity.FieldInventoryStatus)
 	}
 	return fields
 }
@@ -4860,8 +4561,6 @@ func (m *EntityMutation) Field(name string) (ent.Value, bool) {
 		return m.ModelNumber()
 	case entity.FieldManufacturer:
 		return m.Manufacturer()
-	case entity.FieldExternalCode:
-		return m.ExternalCode()
 	case entity.FieldLifetimeWarranty:
 		return m.LifetimeWarranty()
 	case entity.FieldWarrantyExpires:
@@ -4884,12 +4583,6 @@ func (m *EntityMutation) Field(name string) (ent.Value, bool) {
 		return m.SoldPrice()
 	case entity.FieldSoldNotes:
 		return m.SoldNotes()
-	case entity.FieldLastInventoriedAt:
-		return m.LastInventoriedAt()
-	case entity.FieldLastInventoriedByID:
-		return m.LastInventoriedByID()
-	case entity.FieldInventoryStatus:
-		return m.InventoryStatus()
 	}
 	return nil, false
 }
@@ -4927,8 +4620,6 @@ func (m *EntityMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldModelNumber(ctx)
 	case entity.FieldManufacturer:
 		return m.OldManufacturer(ctx)
-	case entity.FieldExternalCode:
-		return m.OldExternalCode(ctx)
 	case entity.FieldLifetimeWarranty:
 		return m.OldLifetimeWarranty(ctx)
 	case entity.FieldWarrantyExpires:
@@ -4951,12 +4642,6 @@ func (m *EntityMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldSoldPrice(ctx)
 	case entity.FieldSoldNotes:
 		return m.OldSoldNotes(ctx)
-	case entity.FieldLastInventoriedAt:
-		return m.OldLastInventoriedAt(ctx)
-	case entity.FieldLastInventoriedByID:
-		return m.OldLastInventoriedByID(ctx)
-	case entity.FieldInventoryStatus:
-		return m.OldInventoryStatus(ctx)
 	}
 	return nil, fmt.Errorf("unknown Entity field %s", name)
 }
@@ -5064,13 +4749,6 @@ func (m *EntityMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetManufacturer(v)
 		return nil
-	case entity.FieldExternalCode:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetExternalCode(v)
-		return nil
 	case entity.FieldLifetimeWarranty:
 		v, ok := value.(bool)
 		if !ok {
@@ -5147,27 +4825,6 @@ func (m *EntityMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSoldNotes(v)
-		return nil
-	case entity.FieldLastInventoriedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetLastInventoriedAt(v)
-		return nil
-	case entity.FieldLastInventoriedByID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetLastInventoriedByID(v)
-		return nil
-	case entity.FieldInventoryStatus:
-		v, ok := value.(entity.InventoryStatus)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetInventoryStatus(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Entity field %s", name)
@@ -5268,9 +4925,6 @@ func (m *EntityMutation) ClearedFields() []string {
 	if m.FieldCleared(entity.FieldManufacturer) {
 		fields = append(fields, entity.FieldManufacturer)
 	}
-	if m.FieldCleared(entity.FieldExternalCode) {
-		fields = append(fields, entity.FieldExternalCode)
-	}
 	if m.FieldCleared(entity.FieldWarrantyExpires) {
 		fields = append(fields, entity.FieldWarrantyExpires)
 	}
@@ -5291,15 +4945,6 @@ func (m *EntityMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(entity.FieldSoldNotes) {
 		fields = append(fields, entity.FieldSoldNotes)
-	}
-	if m.FieldCleared(entity.FieldLastInventoriedAt) {
-		fields = append(fields, entity.FieldLastInventoriedAt)
-	}
-	if m.FieldCleared(entity.FieldLastInventoriedByID) {
-		fields = append(fields, entity.FieldLastInventoriedByID)
-	}
-	if m.FieldCleared(entity.FieldInventoryStatus) {
-		fields = append(fields, entity.FieldInventoryStatus)
 	}
 	return fields
 }
@@ -5333,9 +4978,6 @@ func (m *EntityMutation) ClearField(name string) error {
 	case entity.FieldManufacturer:
 		m.ClearManufacturer()
 		return nil
-	case entity.FieldExternalCode:
-		m.ClearExternalCode()
-		return nil
 	case entity.FieldWarrantyExpires:
 		m.ClearWarrantyExpires()
 		return nil
@@ -5356,15 +4998,6 @@ func (m *EntityMutation) ClearField(name string) error {
 		return nil
 	case entity.FieldSoldNotes:
 		m.ClearSoldNotes()
-		return nil
-	case entity.FieldLastInventoriedAt:
-		m.ClearLastInventoriedAt()
-		return nil
-	case entity.FieldLastInventoriedByID:
-		m.ClearLastInventoriedByID()
-		return nil
-	case entity.FieldInventoryStatus:
-		m.ClearInventoryStatus()
 		return nil
 	}
 	return fmt.Errorf("unknown Entity nullable field %s", name)
@@ -5416,9 +5049,6 @@ func (m *EntityMutation) ResetField(name string) error {
 	case entity.FieldManufacturer:
 		m.ResetManufacturer()
 		return nil
-	case entity.FieldExternalCode:
-		m.ResetExternalCode()
-		return nil
 	case entity.FieldLifetimeWarranty:
 		m.ResetLifetimeWarranty()
 		return nil
@@ -5452,22 +5082,13 @@ func (m *EntityMutation) ResetField(name string) error {
 	case entity.FieldSoldNotes:
 		m.ResetSoldNotes()
 		return nil
-	case entity.FieldLastInventoriedAt:
-		m.ResetLastInventoriedAt()
-		return nil
-	case entity.FieldLastInventoriedByID:
-		m.ResetLastInventoriedByID()
-		return nil
-	case entity.FieldInventoryStatus:
-		m.ResetInventoryStatus()
-		return nil
 	}
 	return fmt.Errorf("unknown Entity field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *EntityMutation) AddedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 10)
 	if m.group != nil {
 		edges = append(edges, entity.EdgeGroup)
 	}
@@ -5497,12 +5118,6 @@ func (m *EntityMutation) AddedEdges() []string {
 	}
 	if m.attachments != nil {
 		edges = append(edges, entity.EdgeAttachments)
-	}
-	if m.inventory_events != nil {
-		edges = append(edges, entity.EdgeInventoryEvents)
-	}
-	if m.last_inventoried_by != nil {
-		edges = append(edges, entity.EdgeLastInventoriedBy)
 	}
 	return edges
 }
@@ -5563,23 +5178,13 @@ func (m *EntityMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case entity.EdgeInventoryEvents:
-		ids := make([]ent.Value, 0, len(m.inventory_events))
-		for id := range m.inventory_events {
-			ids = append(ids, id)
-		}
-		return ids
-	case entity.EdgeLastInventoriedBy:
-		if id := m.last_inventoried_by; id != nil {
-			return []ent.Value{*id}
-		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *EntityMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 10)
 	if m.removedchildren != nil {
 		edges = append(edges, entity.EdgeChildren)
 	}
@@ -5597,9 +5202,6 @@ func (m *EntityMutation) RemovedEdges() []string {
 	}
 	if m.removedattachments != nil {
 		edges = append(edges, entity.EdgeAttachments)
-	}
-	if m.removedinventory_events != nil {
-		edges = append(edges, entity.EdgeInventoryEvents)
 	}
 	return edges
 }
@@ -5644,19 +5246,13 @@ func (m *EntityMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case entity.EdgeInventoryEvents:
-		ids := make([]ent.Value, 0, len(m.removedinventory_events))
-		for id := range m.removedinventory_events {
-			ids = append(ids, id)
-		}
-		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *EntityMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 10)
 	if m.clearedgroup {
 		edges = append(edges, entity.EdgeGroup)
 	}
@@ -5687,12 +5283,6 @@ func (m *EntityMutation) ClearedEdges() []string {
 	if m.clearedattachments {
 		edges = append(edges, entity.EdgeAttachments)
 	}
-	if m.clearedinventory_events {
-		edges = append(edges, entity.EdgeInventoryEvents)
-	}
-	if m.clearedlast_inventoried_by {
-		edges = append(edges, entity.EdgeLastInventoriedBy)
-	}
 	return edges
 }
 
@@ -5720,10 +5310,6 @@ func (m *EntityMutation) EdgeCleared(name string) bool {
 		return m.clearedmaintenance_entries
 	case entity.EdgeAttachments:
 		return m.clearedattachments
-	case entity.EdgeInventoryEvents:
-		return m.clearedinventory_events
-	case entity.EdgeLastInventoriedBy:
-		return m.clearedlast_inventoried_by
 	}
 	return false
 }
@@ -5743,9 +5329,6 @@ func (m *EntityMutation) ClearEdge(name string) error {
 		return nil
 	case entity.EdgeEntityType:
 		m.ClearEntityType()
-		return nil
-	case entity.EdgeLastInventoriedBy:
-		m.ClearLastInventoriedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Entity unique edge %s", name)
@@ -5784,12 +5367,6 @@ func (m *EntityMutation) ResetEdge(name string) error {
 		return nil
 	case entity.EdgeAttachments:
 		m.ResetAttachments()
-		return nil
-	case entity.EdgeInventoryEvents:
-		m.ResetInventoryEvents()
-		return nil
-	case entity.EdgeLastInventoriedBy:
-		m.ResetLastInventoriedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Entity edge %s", name)
@@ -11676,8 +11253,6 @@ type GroupMutation struct {
 	updated_at               *time.Time
 	name                     *string
 	currency                 *string
-	external_codes_enabled   *bool
-	inventory_enabled        *bool
 	clearedFields            map[string]struct{}
 	users                    map[uuid.UUID]struct{}
 	removedusers             map[uuid.UUID]struct{}
@@ -11957,78 +11532,6 @@ func (m *GroupMutation) OldCurrency(ctx context.Context) (v string, err error) {
 // ResetCurrency resets all changes to the "currency" field.
 func (m *GroupMutation) ResetCurrency() {
 	m.currency = nil
-}
-
-// SetExternalCodesEnabled sets the "external_codes_enabled" field.
-func (m *GroupMutation) SetExternalCodesEnabled(b bool) {
-	m.external_codes_enabled = &b
-}
-
-// ExternalCodesEnabled returns the value of the "external_codes_enabled" field in the mutation.
-func (m *GroupMutation) ExternalCodesEnabled() (r bool, exists bool) {
-	v := m.external_codes_enabled
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldExternalCodesEnabled returns the old "external_codes_enabled" field's value of the Group entity.
-// If the Group object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GroupMutation) OldExternalCodesEnabled(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldExternalCodesEnabled is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldExternalCodesEnabled requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldExternalCodesEnabled: %w", err)
-	}
-	return oldValue.ExternalCodesEnabled, nil
-}
-
-// ResetExternalCodesEnabled resets all changes to the "external_codes_enabled" field.
-func (m *GroupMutation) ResetExternalCodesEnabled() {
-	m.external_codes_enabled = nil
-}
-
-// SetInventoryEnabled sets the "inventory_enabled" field.
-func (m *GroupMutation) SetInventoryEnabled(b bool) {
-	m.inventory_enabled = &b
-}
-
-// InventoryEnabled returns the value of the "inventory_enabled" field in the mutation.
-func (m *GroupMutation) InventoryEnabled() (r bool, exists bool) {
-	v := m.inventory_enabled
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldInventoryEnabled returns the old "inventory_enabled" field's value of the Group entity.
-// If the Group object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *GroupMutation) OldInventoryEnabled(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldInventoryEnabled is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldInventoryEnabled requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldInventoryEnabled: %w", err)
-	}
-	return oldValue.InventoryEnabled, nil
-}
-
-// ResetInventoryEnabled resets all changes to the "inventory_enabled" field.
-func (m *GroupMutation) ResetInventoryEnabled() {
-	m.inventory_enabled = nil
 }
 
 // AddUserIDs adds the "users" edge to the User entity by ids.
@@ -12551,7 +12054,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 4)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -12563,12 +12066,6 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.currency != nil {
 		fields = append(fields, group.FieldCurrency)
-	}
-	if m.external_codes_enabled != nil {
-		fields = append(fields, group.FieldExternalCodesEnabled)
-	}
-	if m.inventory_enabled != nil {
-		fields = append(fields, group.FieldInventoryEnabled)
 	}
 	return fields
 }
@@ -12586,10 +12083,6 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case group.FieldCurrency:
 		return m.Currency()
-	case group.FieldExternalCodesEnabled:
-		return m.ExternalCodesEnabled()
-	case group.FieldInventoryEnabled:
-		return m.InventoryEnabled()
 	}
 	return nil, false
 }
@@ -12607,10 +12100,6 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldName(ctx)
 	case group.FieldCurrency:
 		return m.OldCurrency(ctx)
-	case group.FieldExternalCodesEnabled:
-		return m.OldExternalCodesEnabled(ctx)
-	case group.FieldInventoryEnabled:
-		return m.OldInventoryEnabled(ctx)
 	}
 	return nil, fmt.Errorf("unknown Group field %s", name)
 }
@@ -12647,20 +12136,6 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCurrency(v)
-		return nil
-	case group.FieldExternalCodesEnabled:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetExternalCodesEnabled(v)
-		return nil
-	case group.FieldInventoryEnabled:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetInventoryEnabled(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Group field %s", name)
@@ -12722,12 +12197,6 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldCurrency:
 		m.ResetCurrency()
-		return nil
-	case group.FieldExternalCodesEnabled:
-		m.ResetExternalCodesEnabled()
-		return nil
-	case group.FieldInventoryEnabled:
-		m.ResetInventoryEnabled()
 		return nil
 	}
 	return fmt.Errorf("unknown Group field %s", name)
@@ -13674,822 +13143,6 @@ func (m *GroupInvitationTokenMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown GroupInvitationToken edge %s", name)
-}
-
-// InventoryEventMutation represents an operation that mutates the InventoryEvent nodes in the graph.
-type InventoryEventMutation struct {
-	config
-	op            Op
-	typ           string
-	id            *uuid.UUID
-	created_at    *time.Time
-	updated_at    *time.Time
-	status        *inventoryevent.Status
-	reason        *inventoryevent.Reason
-	note          *string
-	clearedFields map[string]struct{}
-	entity        *uuid.UUID
-	clearedentity bool
-	user          *uuid.UUID
-	cleareduser   bool
-	done          bool
-	oldValue      func(context.Context) (*InventoryEvent, error)
-	predicates    []predicate.InventoryEvent
-}
-
-var _ ent.Mutation = (*InventoryEventMutation)(nil)
-
-// inventoryeventOption allows management of the mutation configuration using functional options.
-type inventoryeventOption func(*InventoryEventMutation)
-
-// newInventoryEventMutation creates new mutation for the InventoryEvent entity.
-func newInventoryEventMutation(c config, op Op, opts ...inventoryeventOption) *InventoryEventMutation {
-	m := &InventoryEventMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeInventoryEvent,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withInventoryEventID sets the ID field of the mutation.
-func withInventoryEventID(id uuid.UUID) inventoryeventOption {
-	return func(m *InventoryEventMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *InventoryEvent
-		)
-		m.oldValue = func(ctx context.Context) (*InventoryEvent, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().InventoryEvent.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withInventoryEvent sets the old InventoryEvent of the mutation.
-func withInventoryEvent(node *InventoryEvent) inventoryeventOption {
-	return func(m *InventoryEventMutation) {
-		m.oldValue = func(context.Context) (*InventoryEvent, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m InventoryEventMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m InventoryEventMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of InventoryEvent entities.
-func (m *InventoryEventMutation) SetID(id uuid.UUID) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *InventoryEventMutation) ID() (id uuid.UUID, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *InventoryEventMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []uuid.UUID{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().InventoryEvent.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *InventoryEventMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *InventoryEventMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *InventoryEventMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *InventoryEventMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *InventoryEventMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *InventoryEventMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// SetEntityID sets the "entity_id" field.
-func (m *InventoryEventMutation) SetEntityID(u uuid.UUID) {
-	m.entity = &u
-}
-
-// EntityID returns the value of the "entity_id" field in the mutation.
-func (m *InventoryEventMutation) EntityID() (r uuid.UUID, exists bool) {
-	v := m.entity
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldEntityID returns the old "entity_id" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldEntityID(ctx context.Context) (v uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldEntityID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldEntityID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldEntityID: %w", err)
-	}
-	return oldValue.EntityID, nil
-}
-
-// ResetEntityID resets all changes to the "entity_id" field.
-func (m *InventoryEventMutation) ResetEntityID() {
-	m.entity = nil
-}
-
-// SetUserID sets the "user_id" field.
-func (m *InventoryEventMutation) SetUserID(u uuid.UUID) {
-	m.user = &u
-}
-
-// UserID returns the value of the "user_id" field in the mutation.
-func (m *InventoryEventMutation) UserID() (r uuid.UUID, exists bool) {
-	v := m.user
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUserID returns the old "user_id" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldUserID(ctx context.Context) (v *uuid.UUID, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUserID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
-	}
-	return oldValue.UserID, nil
-}
-
-// ClearUserID clears the value of the "user_id" field.
-func (m *InventoryEventMutation) ClearUserID() {
-	m.user = nil
-	m.clearedFields[inventoryevent.FieldUserID] = struct{}{}
-}
-
-// UserIDCleared returns if the "user_id" field was cleared in this mutation.
-func (m *InventoryEventMutation) UserIDCleared() bool {
-	_, ok := m.clearedFields[inventoryevent.FieldUserID]
-	return ok
-}
-
-// ResetUserID resets all changes to the "user_id" field.
-func (m *InventoryEventMutation) ResetUserID() {
-	m.user = nil
-	delete(m.clearedFields, inventoryevent.FieldUserID)
-}
-
-// SetStatus sets the "status" field.
-func (m *InventoryEventMutation) SetStatus(i inventoryevent.Status) {
-	m.status = &i
-}
-
-// Status returns the value of the "status" field in the mutation.
-func (m *InventoryEventMutation) Status() (r inventoryevent.Status, exists bool) {
-	v := m.status
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldStatus returns the old "status" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldStatus(ctx context.Context) (v inventoryevent.Status, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldStatus requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
-	}
-	return oldValue.Status, nil
-}
-
-// ResetStatus resets all changes to the "status" field.
-func (m *InventoryEventMutation) ResetStatus() {
-	m.status = nil
-}
-
-// SetReason sets the "reason" field.
-func (m *InventoryEventMutation) SetReason(i inventoryevent.Reason) {
-	m.reason = &i
-}
-
-// Reason returns the value of the "reason" field in the mutation.
-func (m *InventoryEventMutation) Reason() (r inventoryevent.Reason, exists bool) {
-	v := m.reason
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldReason returns the old "reason" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldReason(ctx context.Context) (v *inventoryevent.Reason, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldReason is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldReason requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldReason: %w", err)
-	}
-	return oldValue.Reason, nil
-}
-
-// ClearReason clears the value of the "reason" field.
-func (m *InventoryEventMutation) ClearReason() {
-	m.reason = nil
-	m.clearedFields[inventoryevent.FieldReason] = struct{}{}
-}
-
-// ReasonCleared returns if the "reason" field was cleared in this mutation.
-func (m *InventoryEventMutation) ReasonCleared() bool {
-	_, ok := m.clearedFields[inventoryevent.FieldReason]
-	return ok
-}
-
-// ResetReason resets all changes to the "reason" field.
-func (m *InventoryEventMutation) ResetReason() {
-	m.reason = nil
-	delete(m.clearedFields, inventoryevent.FieldReason)
-}
-
-// SetNote sets the "note" field.
-func (m *InventoryEventMutation) SetNote(s string) {
-	m.note = &s
-}
-
-// Note returns the value of the "note" field in the mutation.
-func (m *InventoryEventMutation) Note() (r string, exists bool) {
-	v := m.note
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldNote returns the old "note" field's value of the InventoryEvent entity.
-// If the InventoryEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *InventoryEventMutation) OldNote(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldNote is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldNote requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldNote: %w", err)
-	}
-	return oldValue.Note, nil
-}
-
-// ClearNote clears the value of the "note" field.
-func (m *InventoryEventMutation) ClearNote() {
-	m.note = nil
-	m.clearedFields[inventoryevent.FieldNote] = struct{}{}
-}
-
-// NoteCleared returns if the "note" field was cleared in this mutation.
-func (m *InventoryEventMutation) NoteCleared() bool {
-	_, ok := m.clearedFields[inventoryevent.FieldNote]
-	return ok
-}
-
-// ResetNote resets all changes to the "note" field.
-func (m *InventoryEventMutation) ResetNote() {
-	m.note = nil
-	delete(m.clearedFields, inventoryevent.FieldNote)
-}
-
-// ClearEntity clears the "entity" edge to the Entity entity.
-func (m *InventoryEventMutation) ClearEntity() {
-	m.clearedentity = true
-	m.clearedFields[inventoryevent.FieldEntityID] = struct{}{}
-}
-
-// EntityCleared reports if the "entity" edge to the Entity entity was cleared.
-func (m *InventoryEventMutation) EntityCleared() bool {
-	return m.clearedentity
-}
-
-// EntityIDs returns the "entity" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// EntityID instead. It exists only for internal usage by the builders.
-func (m *InventoryEventMutation) EntityIDs() (ids []uuid.UUID) {
-	if id := m.entity; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetEntity resets all changes to the "entity" edge.
-func (m *InventoryEventMutation) ResetEntity() {
-	m.entity = nil
-	m.clearedentity = false
-}
-
-// ClearUser clears the "user" edge to the User entity.
-func (m *InventoryEventMutation) ClearUser() {
-	m.cleareduser = true
-	m.clearedFields[inventoryevent.FieldUserID] = struct{}{}
-}
-
-// UserCleared reports if the "user" edge to the User entity was cleared.
-func (m *InventoryEventMutation) UserCleared() bool {
-	return m.UserIDCleared() || m.cleareduser
-}
-
-// UserIDs returns the "user" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// UserID instead. It exists only for internal usage by the builders.
-func (m *InventoryEventMutation) UserIDs() (ids []uuid.UUID) {
-	if id := m.user; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetUser resets all changes to the "user" edge.
-func (m *InventoryEventMutation) ResetUser() {
-	m.user = nil
-	m.cleareduser = false
-}
-
-// Where appends a list predicates to the InventoryEventMutation builder.
-func (m *InventoryEventMutation) Where(ps ...predicate.InventoryEvent) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the InventoryEventMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *InventoryEventMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.InventoryEvent, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *InventoryEventMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *InventoryEventMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (InventoryEvent).
-func (m *InventoryEventMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *InventoryEventMutation) Fields() []string {
-	fields := make([]string, 0, 7)
-	if m.created_at != nil {
-		fields = append(fields, inventoryevent.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, inventoryevent.FieldUpdatedAt)
-	}
-	if m.entity != nil {
-		fields = append(fields, inventoryevent.FieldEntityID)
-	}
-	if m.user != nil {
-		fields = append(fields, inventoryevent.FieldUserID)
-	}
-	if m.status != nil {
-		fields = append(fields, inventoryevent.FieldStatus)
-	}
-	if m.reason != nil {
-		fields = append(fields, inventoryevent.FieldReason)
-	}
-	if m.note != nil {
-		fields = append(fields, inventoryevent.FieldNote)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *InventoryEventMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case inventoryevent.FieldCreatedAt:
-		return m.CreatedAt()
-	case inventoryevent.FieldUpdatedAt:
-		return m.UpdatedAt()
-	case inventoryevent.FieldEntityID:
-		return m.EntityID()
-	case inventoryevent.FieldUserID:
-		return m.UserID()
-	case inventoryevent.FieldStatus:
-		return m.Status()
-	case inventoryevent.FieldReason:
-		return m.Reason()
-	case inventoryevent.FieldNote:
-		return m.Note()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *InventoryEventMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case inventoryevent.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case inventoryevent.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	case inventoryevent.FieldEntityID:
-		return m.OldEntityID(ctx)
-	case inventoryevent.FieldUserID:
-		return m.OldUserID(ctx)
-	case inventoryevent.FieldStatus:
-		return m.OldStatus(ctx)
-	case inventoryevent.FieldReason:
-		return m.OldReason(ctx)
-	case inventoryevent.FieldNote:
-		return m.OldNote(ctx)
-	}
-	return nil, fmt.Errorf("unknown InventoryEvent field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *InventoryEventMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case inventoryevent.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case inventoryevent.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	case inventoryevent.FieldEntityID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetEntityID(v)
-		return nil
-	case inventoryevent.FieldUserID:
-		v, ok := value.(uuid.UUID)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUserID(v)
-		return nil
-	case inventoryevent.FieldStatus:
-		v, ok := value.(inventoryevent.Status)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetStatus(v)
-		return nil
-	case inventoryevent.FieldReason:
-		v, ok := value.(inventoryevent.Reason)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetReason(v)
-		return nil
-	case inventoryevent.FieldNote:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetNote(v)
-		return nil
-	}
-	return fmt.Errorf("unknown InventoryEvent field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *InventoryEventMutation) AddedFields() []string {
-	return nil
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *InventoryEventMutation) AddedField(name string) (ent.Value, bool) {
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *InventoryEventMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	}
-	return fmt.Errorf("unknown InventoryEvent numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *InventoryEventMutation) ClearedFields() []string {
-	var fields []string
-	if m.FieldCleared(inventoryevent.FieldUserID) {
-		fields = append(fields, inventoryevent.FieldUserID)
-	}
-	if m.FieldCleared(inventoryevent.FieldReason) {
-		fields = append(fields, inventoryevent.FieldReason)
-	}
-	if m.FieldCleared(inventoryevent.FieldNote) {
-		fields = append(fields, inventoryevent.FieldNote)
-	}
-	return fields
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *InventoryEventMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *InventoryEventMutation) ClearField(name string) error {
-	switch name {
-	case inventoryevent.FieldUserID:
-		m.ClearUserID()
-		return nil
-	case inventoryevent.FieldReason:
-		m.ClearReason()
-		return nil
-	case inventoryevent.FieldNote:
-		m.ClearNote()
-		return nil
-	}
-	return fmt.Errorf("unknown InventoryEvent nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *InventoryEventMutation) ResetField(name string) error {
-	switch name {
-	case inventoryevent.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case inventoryevent.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	case inventoryevent.FieldEntityID:
-		m.ResetEntityID()
-		return nil
-	case inventoryevent.FieldUserID:
-		m.ResetUserID()
-		return nil
-	case inventoryevent.FieldStatus:
-		m.ResetStatus()
-		return nil
-	case inventoryevent.FieldReason:
-		m.ResetReason()
-		return nil
-	case inventoryevent.FieldNote:
-		m.ResetNote()
-		return nil
-	}
-	return fmt.Errorf("unknown InventoryEvent field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *InventoryEventMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
-	if m.entity != nil {
-		edges = append(edges, inventoryevent.EdgeEntity)
-	}
-	if m.user != nil {
-		edges = append(edges, inventoryevent.EdgeUser)
-	}
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *InventoryEventMutation) AddedIDs(name string) []ent.Value {
-	switch name {
-	case inventoryevent.EdgeEntity:
-		if id := m.entity; id != nil {
-			return []ent.Value{*id}
-		}
-	case inventoryevent.EdgeUser:
-		if id := m.user; id != nil {
-			return []ent.Value{*id}
-		}
-	}
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *InventoryEventMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *InventoryEventMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *InventoryEventMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
-	if m.clearedentity {
-		edges = append(edges, inventoryevent.EdgeEntity)
-	}
-	if m.cleareduser {
-		edges = append(edges, inventoryevent.EdgeUser)
-	}
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *InventoryEventMutation) EdgeCleared(name string) bool {
-	switch name {
-	case inventoryevent.EdgeEntity:
-		return m.clearedentity
-	case inventoryevent.EdgeUser:
-		return m.cleareduser
-	}
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *InventoryEventMutation) ClearEdge(name string) error {
-	switch name {
-	case inventoryevent.EdgeEntity:
-		m.ClearEntity()
-		return nil
-	case inventoryevent.EdgeUser:
-		m.ClearUser()
-		return nil
-	}
-	return fmt.Errorf("unknown InventoryEvent unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *InventoryEventMutation) ResetEdge(name string) error {
-	switch name {
-	case inventoryevent.EdgeEntity:
-		m.ResetEntity()
-		return nil
-	case inventoryevent.EdgeUser:
-		m.ResetUser()
-		return nil
-	}
-	return fmt.Errorf("unknown InventoryEvent edge %s", name)
 }
 
 // LabelTemplateMutation represents an operation that mutates the LabelTemplate nodes in the graph.

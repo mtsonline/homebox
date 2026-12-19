@@ -146,7 +146,6 @@ var (
 		{Name: "serial_number", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "model_number", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "manufacturer", Type: field.TypeString, Nullable: true, Size: 255},
-		{Name: "external_code", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "lifetime_warranty", Type: field.TypeBool, Default: false},
 		{Name: "warranty_expires", Type: field.TypeTime, Nullable: true},
 		{Name: "warranty_details", Type: field.TypeString, Nullable: true, Size: 1000},
@@ -158,11 +157,8 @@ var (
 		{Name: "sold_to", Type: field.TypeString, Nullable: true},
 		{Name: "sold_price", Type: field.TypeFloat64, Default: 0},
 		{Name: "sold_notes", Type: field.TypeString, Nullable: true, Size: 1000},
-		{Name: "last_inventoried_at", Type: field.TypeTime, Nullable: true},
-		{Name: "inventory_status", Type: field.TypeEnum, Nullable: true, Enums: []string{"found", "missing", "retired"}},
 		{Name: "entity_children", Type: field.TypeUUID, Nullable: true},
 		{Name: "entity_location_entities", Type: field.TypeUUID, Nullable: true},
-		{Name: "last_inventoried_by_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "entity_type_entities", Type: field.TypeUUID},
 		{Name: "group_entities", Type: field.TypeUUID},
 	}
@@ -174,31 +170,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "entities_entities_children",
-				Columns:    []*schema.Column{EntitiesColumns[29]},
+				Columns:    []*schema.Column{EntitiesColumns[26]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "entities_entities_location_entities",
-				Columns:    []*schema.Column{EntitiesColumns[30]},
+				Columns:    []*schema.Column{EntitiesColumns[27]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "entities_users_last_inventoried_by",
-				Columns:    []*schema.Column{EntitiesColumns[31]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
 				Symbol:     "entities_entity_types_entities",
-				Columns:    []*schema.Column{EntitiesColumns[32]},
+				Columns:    []*schema.Column{EntitiesColumns[28]},
 				RefColumns: []*schema.Column{EntityTypesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "entities_groups_entities",
-				Columns:    []*schema.Column{EntitiesColumns[33]},
+				Columns:    []*schema.Column{EntitiesColumns[29]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -233,16 +223,6 @@ var (
 				Name:    "entity_asset_id",
 				Unique:  false,
 				Columns: []*schema.Column{EntitiesColumns[10]},
-			},
-			{
-				Name:    "entity_last_inventoried_at_group_entities",
-				Unique:  false,
-				Columns: []*schema.Column{EntitiesColumns[27], EntitiesColumns[33]},
-			},
-			{
-				Name:    "entity_external_code_group_entities",
-				Unique:  true,
-				Columns: []*schema.Column{EntitiesColumns[15], EntitiesColumns[33]},
 			},
 		},
 	}
@@ -471,8 +451,6 @@ var (
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "name", Type: field.TypeString, Size: 255},
 		{Name: "currency", Type: field.TypeString, Default: "usd"},
-		{Name: "external_codes_enabled", Type: field.TypeBool, Default: false},
-		{Name: "inventory_enabled", Type: field.TypeBool, Default: false},
 	}
 	// GroupsTable holds the schema information for the "groups" table.
 	GroupsTable = &schema.Table{
@@ -501,44 +479,6 @@ var (
 				Columns:    []*schema.Column{GroupInvitationTokensColumns[6]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.Cascade,
-			},
-		},
-	}
-	// InventoryEventsColumns holds the columns for the "inventory_events" table.
-	InventoryEventsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "updated_at", Type: field.TypeTime},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"found", "missing", "retired"}},
-		{Name: "reason", Type: field.TypeEnum, Nullable: true, Enums: []string{"sold", "disposed", "lost", "broken", "donated", "other"}},
-		{Name: "note", Type: field.TypeString, Nullable: true, Size: 1000},
-		{Name: "entity_id", Type: field.TypeUUID},
-		{Name: "user_id", Type: field.TypeUUID, Nullable: true},
-	}
-	// InventoryEventsTable holds the schema information for the "inventory_events" table.
-	InventoryEventsTable = &schema.Table{
-		Name:       "inventory_events",
-		Columns:    InventoryEventsColumns,
-		PrimaryKey: []*schema.Column{InventoryEventsColumns[0]},
-		ForeignKeys: []*schema.ForeignKey{
-			{
-				Symbol:     "inventory_events_entities_inventory_events",
-				Columns:    []*schema.Column{InventoryEventsColumns[6]},
-				RefColumns: []*schema.Column{EntitiesColumns[0]},
-				OnDelete:   schema.Cascade,
-			},
-			{
-				Symbol:     "inventory_events_users_user",
-				Columns:    []*schema.Column{InventoryEventsColumns[7]},
-				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-		},
-		Indexes: []*schema.Index{
-			{
-				Name:    "inventoryevent_entity_id_created_at",
-				Unique:  false,
-				Columns: []*schema.Column{InventoryEventsColumns[6], InventoryEventsColumns[1]},
 			},
 		},
 	}
@@ -864,7 +804,6 @@ var (
 		FederatedTokensTable,
 		GroupsTable,
 		GroupInvitationTokensTable,
-		InventoryEventsTable,
 		LabelTemplatesTable,
 		MaintenanceEntriesTable,
 		NotifiersTable,
@@ -885,9 +824,8 @@ func init() {
 	AuthTokensTable.ForeignKeys[0].RefTable = UsersTable
 	EntitiesTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntitiesTable.ForeignKeys[1].RefTable = EntitiesTable
-	EntitiesTable.ForeignKeys[2].RefTable = UsersTable
-	EntitiesTable.ForeignKeys[3].RefTable = EntityTypesTable
-	EntitiesTable.ForeignKeys[4].RefTable = GroupsTable
+	EntitiesTable.ForeignKeys[2].RefTable = EntityTypesTable
+	EntitiesTable.ForeignKeys[3].RefTable = GroupsTable
 	EntityFieldsTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntityTemplatesTable.ForeignKeys[0].RefTable = EntitiesTable
 	EntityTemplatesTable.ForeignKeys[1].RefTable = GroupsTable
@@ -897,8 +835,6 @@ func init() {
 	FederatedCredentialsTable.ForeignKeys[0].RefTable = UsersTable
 	FederatedTokensTable.ForeignKeys[0].RefTable = FederatedCredentialsTable
 	GroupInvitationTokensTable.ForeignKeys[0].RefTable = GroupsTable
-	InventoryEventsTable.ForeignKeys[0].RefTable = EntitiesTable
-	InventoryEventsTable.ForeignKeys[1].RefTable = UsersTable
 	LabelTemplatesTable.ForeignKeys[0].RefTable = GroupsTable
 	LabelTemplatesTable.ForeignKeys[1].RefTable = UsersTable
 	MaintenanceEntriesTable.ForeignKeys[0].RefTable = EntitiesTable

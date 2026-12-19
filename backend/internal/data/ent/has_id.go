@@ -56,10 +56,6 @@ func (_m *GroupInvitationToken) GetID() uuid.UUID {
 	return _m.ID
 }
 
-func (_m *InventoryEvent) GetID() uuid.UUID {
-	return _m.ID
-}
-
 func (_m *LabelTemplate) GetID() uuid.UUID {
 	return _m.ID
 }

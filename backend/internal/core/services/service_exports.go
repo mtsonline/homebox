@@ -65,7 +65,7 @@ const attachmentsDir = "attachments/"
 // new FK column to an existing table that points at another exported table.
 //
 // Every foreign-key column on an exported table MUST be listed in exactly one
-// of groupCols, userCols, fkCols, deferCols or nullCols. The import introspects the
+// of groupCols, userCols, fkCols or deferCols. The import introspects the
 // destination schema's FK columns and refuses any row carrying a FK column
 // that is not covered by the spec, so forgetting to add a new FK here fails
 // the import loudly instead of letting an attacker-controlled zip write a raw
@@ -93,10 +93,6 @@ type tableSpec struct {
 	// time this row is inserted (self-references and forward-circular refs).
 	// They are nulled on insert and patched in a second pass.
 	deferCols map[string]string
-	// nullCols are foreign keys to rows that are not part of the archive and
-	// cannot be mapped, such as the member who recorded an inventory check.
-	// They are cleared on import, so no ID from the source server is written.
-	nullCols []string
 	// omitFromExport writes the table as an empty array instead of dumping its
 	// rows. Used for per-user secrets that must not reach other group members
 	// through a group-wide archive. The table stays in the spec so imports of
@@ -162,9 +158,6 @@ var exportTables = []tableSpec{
 			"entity_children":          entitiesTable,
 			"entity_location_entities": entitiesTable,
 		},
-		// Who did the latest inventory check; users are not exported. The
-		// date and result of the check are kept.
-		nullCols: []string{"last_inventoried_by_id"},
 	},
 	{
 		name:   "entity_fields",
@@ -177,14 +170,6 @@ var exportTables = []tableSpec{
 		scope:  "entity_id IN (SELECT id FROM entities WHERE group_entities = ?)",
 		pkCol:  "id",
 		fkCols: map[string]string{"entity_id": entitiesTable},
-	},
-	{
-		// Inventory history; the recording user is not exported.
-		name:     "inventory_events",
-		scope:    "entity_id IN (SELECT id FROM entities WHERE group_entities = ?)",
-		pkCol:    "id",
-		fkCols:   map[string]string{"entity_id": entitiesTable},
-		nullCols: []string{"user_id"},
 	},
 	{
 		// Two-part scope: the regular attachments owned by an entity in this
@@ -1412,9 +1397,6 @@ func (s *ExportService) replayImportRows(ctx context.Context, tx *sql.Tx, zr *zi
 		for c := range spec.deferCols {
 			out[c] = struct{}{}
 		}
-		for _, c := range spec.nullCols {
-			out[c] = struct{}{}
-		}
 		return out
 	}
 
@@ -1518,11 +1500,6 @@ func remapImportRow(
 	for _, col := range spec.userCols {
 		if _, ok := row[col]; ok {
 			row[col] = userID.String()
-		}
-	}
-	for _, col := range spec.nullCols {
-		if _, ok := row[col]; ok {
-			row[col] = nil
 		}
 	}
 	for col, target := range spec.fkCols {

@@ -29,14 +29,6 @@ func (Group) Fields() []ent.Field {
 			NotEmpty(),
 		field.String("currency").
 			Default("usd"),
-		// external_codes_enabled shows the external code UI (field, scanner
-		// lookup) for this group. Off by default.
-		field.Bool("external_codes_enabled").
-			Default(false),
-		// inventory_enabled shows the inventory (stocktake) UI for this
-		// group. Off by default.
-		field.Bool("inventory_enabled").
-			Default(false),
 	}
 }
 
