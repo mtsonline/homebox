@@ -1,7 +1,6 @@
 import { computed } from "vue";
 import type { EntityOut, EntitySummary, InventoryCheck, TreeItem } from "~~/lib/api/types/data-contracts";
-import { normalizeExternalCode, useExternalCodes } from "./use-external-codes";
-import { parseScanResult } from "./utils";
+import { matchHomeboxLink, normalizeExternalCode, useExternalCodes } from "./use-external-codes";
 
 export type InventoryStatus = "found" | "missing" | "retired";
 export type InventoryReason = NonNullable<InventoryCheck["reason"]>;
@@ -72,6 +71,7 @@ export type ScannedTarget =
   | { kind: "entity"; id: string }
   | { kind: "asset"; assetId: string }
   | { kind: "external"; code: string }
+  | { kind: "not_countable"; code: string }
   | { kind: "unknown"; code: string };
 
 /**
@@ -82,17 +82,23 @@ export type ScannedTarget =
 export function parseScannedCode(raw: string, externalCodesEnabled: boolean): ScannedTarget {
   const code = normalizeExternalCode(raw);
 
-  // Full or protocol-less URL ("example.com/item/…"), like the main scanner.
-  // The path may carry a sub-path prefix ("/homebox/item/…").
-  const url = parseScanResult(code);
-  if (url) {
-    const path = url.pathname.replace(/[^a-zA-Z0-9-_/]/g, "");
-    const entity = /\/(?:item|location)\/([0-9a-fA-F-]{36})\/?$/.exec(path);
-    if (entity) return { kind: "entity", id: entity[1]!.toLowerCase() };
-    const asset = /\/(?:a|assets)\/(\d+-\d+)\/?$/.exec(path);
-    if (asset) return { kind: "asset", assetId: asset[1]! };
+  // Homebox's own labels, with the same rule as the scanner dialog.
+  const link = matchHomeboxLink(code);
+  if (link) {
+    switch (link.kind) {
+      case "item":
+      case "location":
+        return { kind: "entity", id: link.id };
+      case "asset":
+        return { kind: "asset", assetId: link.id };
+      default:
+        // Tag, label or template labels: not something you can count.
+        return { kind: "not_countable", code };
+    }
   }
 
+  // An asset ID typed or scanned on its own needs the dash ("000-001"):
+  // plain numbers are product barcodes or other systems' codes.
   const assetId = /^#?(\d+-\d+)$/.exec(code);
   if (assetId) return { kind: "asset", assetId: assetId[1]! };
 
@@ -119,14 +125,7 @@ export function useInventory() {
     switch (target.kind) {
       case "entity": {
         const res = await api.items.get(target.id);
-        if (!res.error && res.data) return { target, entity: res.data };
-        // Another system's label can look like a Homebox URL; try it as an
-        // external code before giving up.
-        if (externalCodes.enabled.value) {
-          const ext = await externalCodes.lookup(normalizeExternalCode(raw));
-          if (ext.status === "found") return { target, entity: ext.entity };
-        }
-        return { target, entity: null };
+        return { target, entity: !res.error && res.data ? res.data : null };
       }
       case "asset": {
         const res = await api.assets.get(target.assetId);
