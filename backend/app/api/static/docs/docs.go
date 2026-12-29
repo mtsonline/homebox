@@ -4087,6 +4087,10 @@ const docTemplate = `{
                     "description": "ExternalCode holds the value of the \"external_code\" field.",
                     "type": "string"
                 },
+                "external_code_unique": {
+                    "description": "ExternalCodeUnique holds the value of the \"external_code_unique\" field.",
+                    "type": "boolean"
+                },
                 "id": {
                     "description": "ID of the ent.",
                     "type": "string"
@@ -5704,6 +5708,11 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
+                "externalCodeUnique": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -5842,6 +5851,9 @@ const docTemplate = `{
                 "externalCode": {
                     "type": "string"
                 },
+                "externalCodeUnique": {
+                    "type": "boolean"
+                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -5978,6 +5990,11 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
+                "externalCodeUnique": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "id": {
                     "type": "string"
                 },
@@ -6058,6 +6075,9 @@ const docTemplate = `{
                 },
                 "externalCode": {
                     "type": "string"
+                },
+                "externalCodeUnique": {
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "string"
@@ -6489,6 +6509,11 @@ const docTemplate = `{
                 },
                 "externalCode": {
                     "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
                     "x-nullable": true,
                     "x-omitempty": true
                 },

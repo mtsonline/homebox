@@ -14,6 +14,9 @@ External codes are off by default. The collection owner turns them on under **Co
 - Scan a code Homebox doesn't know yet, then create an entity with it or assign it to an existing one.
 
 The same code can be on more than one item or location, for example the barcode of a product you keep in two places.
+For a code that belongs to a single thing, such as an asset tag, an NFC tag or a marker, turn on **Only one entity can have
+this code** on the edit page, and Homebox refuses it anywhere else in the collection.
+
 Links to Homebox pages can't be external codes, because scanning them always opens the page.
 
 ## Scanning
@@ -29,3 +32,5 @@ Codes are matched exactly, including upper and lower case. Spaces and line break
 - `GET /api/v1/entities/lookup?code=…` returns a list with every item and location that has the code.
 - `externalCode` is part of the entity create, update and patch payloads. On update and patch, leaving it out keeps the
   current code and an empty string removes it.
+- `externalCodeUnique` goes together with `externalCode` and is off when left out. Saving a code that is already taken
+  returns `409 Conflict`.

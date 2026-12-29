@@ -229,6 +229,20 @@ func (_c *EntityCreate) SetNillableExternalCode(v *string) *EntityCreate {
 	return _c
 }
 
+// SetExternalCodeUnique sets the "external_code_unique" field.
+func (_c *EntityCreate) SetExternalCodeUnique(v bool) *EntityCreate {
+	_c.mutation.SetExternalCodeUnique(v)
+	return _c
+}
+
+// SetNillableExternalCodeUnique sets the "external_code_unique" field if the given value is not nil.
+func (_c *EntityCreate) SetNillableExternalCodeUnique(v *bool) *EntityCreate {
+	if v != nil {
+		_c.SetExternalCodeUnique(*v)
+	}
+	return _c
+}
+
 // SetLifetimeWarranty sets the "lifetime_warranty" field.
 func (_c *EntityCreate) SetLifetimeWarranty(v bool) *EntityCreate {
 	_c.mutation.SetLifetimeWarranty(v)
@@ -610,6 +624,10 @@ func (_c *EntityCreate) defaults() {
 		v := entity.DefaultSyncChildEntityLocations
 		_c.mutation.SetSyncChildEntityLocations(v)
 	}
+	if _, ok := _c.mutation.ExternalCodeUnique(); !ok {
+		v := entity.DefaultExternalCodeUnique
+		_c.mutation.SetExternalCodeUnique(v)
+	}
 	if _, ok := _c.mutation.LifetimeWarranty(); !ok {
 		v := entity.DefaultLifetimeWarranty
 		_c.mutation.SetLifetimeWarranty(v)
@@ -697,6 +715,9 @@ func (_c *EntityCreate) check() error {
 		if err := entity.ExternalCodeValidator(v); err != nil {
 			return &ValidationError{Name: "external_code", err: fmt.Errorf(`ent: validator failed for field "Entity.external_code": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.ExternalCodeUnique(); !ok {
+		return &ValidationError{Name: "external_code_unique", err: errors.New(`ent: missing required field "Entity.external_code_unique"`)}
 	}
 	if _, ok := _c.mutation.LifetimeWarranty(); !ok {
 		return &ValidationError{Name: "lifetime_warranty", err: errors.New(`ent: missing required field "Entity.lifetime_warranty"`)}
@@ -820,6 +841,10 @@ func (_c *EntityCreate) createSpec() (*Entity, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ExternalCode(); ok {
 		_spec.SetField(entity.FieldExternalCode, field.TypeString, value)
 		_node.ExternalCode = value
+	}
+	if value, ok := _c.mutation.ExternalCodeUnique(); ok {
+		_spec.SetField(entity.FieldExternalCodeUnique, field.TypeBool, value)
+		_node.ExternalCodeUnique = value
 	}
 	if value, ok := _c.mutation.LifetimeWarranty(); ok {
 		_spec.SetField(entity.FieldLifetimeWarranty, field.TypeBool, value)

@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent"
 	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
 
@@ -75,5 +77,53 @@ func TestExternalCode_RejectsHomeboxLinks(t *testing.T) {
 		_, err := createWithCode(t, tGroup.ID, "link rule", code, false)
 		assert.Equal(t, isLink, validate.IsFieldError(err), code)
 		assert.Equal(t, isLink, err != nil, code)
+	}
+}
+
+func TestExternalCode_UniqueIsChosenPerCode(t *testing.T) {
+	ctx := context.Background()
+	create := func(name, code string, unique bool) (EntityOut, error) {
+		et, err := tRepos.EntityTypes.GetDefault(ctx, tGroup.ID, false)
+		require.NoError(t, err)
+		return tRepos.Entities.Create(ctx, tGroup.ID, EntityCreate{Name: name, EntityTypeID: et.ID, ExternalCode: code, ExternalCodeUnique: unique})
+	}
+	assertTaken := func(err error) {
+		t.Helper()
+		var taken *validate.RequestError
+		require.ErrorAs(t, err, &taken)
+		assert.Equal(t, http.StatusConflict, taken.Status)
+	}
+
+	box, err := create("box", "unique-1", true)
+	require.NoError(t, err)
+	for _, unique := range []bool{true, false} {
+		_, err = create("other box", "unique-1\n", unique)
+		assertTaken(err)
+	}
+
+	peas, err := create("peas", "shared-1", false)
+	require.NoError(t, err)
+	_, err = create("more peas", "shared-1", false)
+	require.NoError(t, err)
+	_, err = create("last peas", "shared-1", true)
+	assertTaken(err)
+
+	code := "unique-1"
+	assertTaken(tRepos.Entities.Patch(ctx, tGroup.ID, peas.ID, EntityPatch{ExternalCode: &code}))
+	_, err = tRepos.Entities.UpdateByGroup(ctx, tGroup.ID, EntityUpdate{ID: peas.ID, Name: "peas", EntityTypeID: peas.EntityType.ID, ExternalCode: &code})
+	assertTaken(err)
+
+	require.NoError(t, tRepos.Entities.Patch(ctx, tGroup.ID, box.ID, EntityPatch{ExternalCode: &code, ExternalCodeUnique: true}))
+	require.NoError(t, tRepos.Entities.Patch(ctx, tGroup.ID, box.ID, EntityPatch{}))
+	box, err = tRepos.Entities.GetOne(ctx, box.ID)
+	require.NoError(t, err)
+	assert.True(t, box.ExternalCodeUnique)
+
+	err = tClient.Entity.Create().SetName("race").SetGroupID(tGroup.ID).SetEntityTypeID(box.EntityType.ID).
+		SetExternalCode(code).SetExternalCodeUnique(true).Exec(ctx)
+	assert.True(t, ent.IsConstraintError(err))
+	for range 2 {
+		_, err = create("no code", "", true)
+		require.NoError(t, err)
 	}
 }

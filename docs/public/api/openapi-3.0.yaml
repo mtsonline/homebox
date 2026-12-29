@@ -2655,6 +2655,10 @@ components:
         external_code:
           description: ExternalCode holds the value of the "external_code" field.
           type: string
+        external_code_unique:
+          description: ExternalCodeUnique holds the value of the "external_code_unique"
+            field.
+          type: boolean
         id:
           description: ID of the ent.
           type: string
@@ -3801,6 +3805,10 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         fields:
           type: array
           items:
@@ -3901,6 +3909,8 @@ components:
           nullable: true
         externalCode:
           type: string
+        externalCodeUnique:
+          type: boolean
         fields:
           type: array
           items:
@@ -4003,6 +4013,10 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         id:
           type: string
         locationId:
@@ -4059,6 +4073,8 @@ components:
           nullable: true
         externalCode:
           type: string
+        externalCodeUnique:
+          type: boolean
         id:
           type: string
         imageId:
@@ -4365,6 +4381,10 @@ components:
           nullable: true
         externalCode:
           type: string
+          x-omitempty: true
+          nullable: true
+        externalCodeUnique:
+          type: boolean
           x-omitempty: true
           nullable: true
         fields:

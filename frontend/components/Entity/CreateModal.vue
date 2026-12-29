@@ -781,7 +781,7 @@
     const locationOverride =
       form.parentId && chosenLocationId !== inheritedLocation.value?.locationId ? chosenLocationId : null;
 
-    let error, data;
+    let error, data, status;
 
     // If the selected entity type is a location, use the location creation endpoint
     if (isLocation) {
@@ -796,6 +796,7 @@
       });
       error = result.error;
       data = result.data;
+      status = result.status;
     } else if (templateData.value) {
       // If a template is selected, use the template creation endpoint
       const templateRequest = {
@@ -815,6 +816,7 @@
       const result = await api.templates.createItem(templateData.value.id, templateRequest);
       error = result.error;
       data = result.data;
+      status = result.status;
     } else {
       const out: EntityCreate = {
         parentId,
@@ -833,14 +835,17 @@
       const result = await api.items.create(out);
       error = result.error;
       data = result.data;
+      status = result.status;
     }
 
     if (error) {
       loading.value = false;
       toast.error(
-        t("components.entity.create_modal.toast.create_failed", {
-          type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
-        })
+        status === 409
+          ? t("items.toast.external_code_taken")
+          : t("components.entity.create_modal.toast.create_failed", {
+              type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
+            })
       );
       return;
     }

@@ -231,10 +231,12 @@
       if (isCanceled) return;
     }
     assigning.value = true;
-    const { error } = await api.items.patch(entity.id, { id: entity.id, externalCode }).catch(error => ({ error }));
+    const { error, status } = await api.items
+      .patch(entity.id, { id: entity.id, externalCode })
+      .catch(error => ({ error, status: 0 }));
     assigning.value = false;
     if (error) {
-      toast.error(t("items.toast.failed_save"));
+      toast.error(status === 409 ? t("items.toast.external_code_taken") : t("items.toast.failed_save"));
       return;
     }
     toast.success(t("items.toast.item_saved"));

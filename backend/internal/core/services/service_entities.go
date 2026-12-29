@@ -456,6 +456,7 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 		}
 		if row.ExternalCode != "" {
 			updateEntity.ExternalCode = &row.ExternalCode
+			updateEntity.ExternalCodeUnique = entity.ExternalCodeUnique
 		}
 
 		_, err = svc.repo.Entities.UpdateByGroup(ctx, gid, updateEntity)

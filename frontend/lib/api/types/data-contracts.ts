@@ -217,6 +217,8 @@ export interface EntEntity {
   edges: EntEntityEdges;
   /** ExternalCode holds the value of the "external_code" field. */
   external_code: string;
+  /** ExternalCodeUnique holds the value of the "external_code_unique" field. */
+  external_code_unique: boolean;
   /** ID of the ent. */
   id: string;
   /** ImportRef holds the value of the "import_ref" field. */
@@ -908,6 +910,7 @@ export interface EntityCreate {
   description: string;
   entityTypeId?: string | null;
   externalCode?: string | null;
+  externalCodeUnique?: boolean | null;
   fields?: EntityFieldData[] | null;
   /** Only needed when ParentID is another item and this lives elsewhere (#1688). */
   locationId?: string | null;
@@ -958,6 +961,7 @@ export interface EntityOut {
   description: string;
   entityType?: EntityTypeSummary | null;
   externalCode: string;
+  externalCodeUnique: boolean;
   fields: EntityFieldData[];
   id: string;
   imageId?: string | null;
@@ -1008,6 +1012,7 @@ export interface EntityOut {
 export interface EntityPatch {
   entityTypeId?: string | null;
   externalCode?: string | null;
+  externalCodeUnique?: boolean | null;
   id: string;
   locationId?: string | null;
   parentId?: string | null;
@@ -1029,6 +1034,7 @@ export interface EntitySummary {
   description: string;
   entityType?: EntityTypeSummary | null;
   externalCode: string;
+  externalCodeUnique: boolean;
   id: string;
   imageId?: string | null;
   insured: boolean;
@@ -1192,6 +1198,7 @@ export interface EntityUpdate {
   description: string;
   entityTypeId?: string | null;
   externalCode?: string | null;
+  externalCodeUnique?: boolean | null;
   fields: EntityFieldData[];
   id: string;
   insured: boolean;

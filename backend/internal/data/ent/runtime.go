@@ -212,28 +212,32 @@ func init() {
 	entityDescExternalCode := entityFields[10].Descriptor()
 	// entity.ExternalCodeValidator is a validator for the "external_code" field. It is called by the builders before save.
 	entity.ExternalCodeValidator = entityDescExternalCode.Validators[0].(func(string) error)
+	// entityDescExternalCodeUnique is the schema descriptor for external_code_unique field.
+	entityDescExternalCodeUnique := entityFields[11].Descriptor()
+	// entity.DefaultExternalCodeUnique holds the default value on creation for the external_code_unique field.
+	entity.DefaultExternalCodeUnique = entityDescExternalCodeUnique.Default.(bool)
 	// entityDescLifetimeWarranty is the schema descriptor for lifetime_warranty field.
-	entityDescLifetimeWarranty := entityFields[11].Descriptor()
+	entityDescLifetimeWarranty := entityFields[12].Descriptor()
 	// entity.DefaultLifetimeWarranty holds the default value on creation for the lifetime_warranty field.
 	entity.DefaultLifetimeWarranty = entityDescLifetimeWarranty.Default.(bool)
 	// entityDescWarrantyDetails is the schema descriptor for warranty_details field.
-	entityDescWarrantyDetails := entityFields[13].Descriptor()
+	entityDescWarrantyDetails := entityFields[14].Descriptor()
 	// entity.WarrantyDetailsValidator is a validator for the "warranty_details" field. It is called by the builders before save.
 	entity.WarrantyDetailsValidator = entityDescWarrantyDetails.Validators[0].(func(string) error)
 	// entityDescNotifyWarrantyExpiration is the schema descriptor for notify_warranty_expiration field.
-	entityDescNotifyWarrantyExpiration := entityFields[14].Descriptor()
+	entityDescNotifyWarrantyExpiration := entityFields[15].Descriptor()
 	// entity.DefaultNotifyWarrantyExpiration holds the default value on creation for the notify_warranty_expiration field.
 	entity.DefaultNotifyWarrantyExpiration = entityDescNotifyWarrantyExpiration.Default.(bool)
 	// entityDescPurchasePrice is the schema descriptor for purchase_price field.
-	entityDescPurchasePrice := entityFields[17].Descriptor()
+	entityDescPurchasePrice := entityFields[18].Descriptor()
 	// entity.DefaultPurchasePrice holds the default value on creation for the purchase_price field.
 	entity.DefaultPurchasePrice = entityDescPurchasePrice.Default.(float64)
 	// entityDescSoldPrice is the schema descriptor for sold_price field.
-	entityDescSoldPrice := entityFields[20].Descriptor()
+	entityDescSoldPrice := entityFields[21].Descriptor()
 	// entity.DefaultSoldPrice holds the default value on creation for the sold_price field.
 	entity.DefaultSoldPrice = entityDescSoldPrice.Default.(float64)
 	// entityDescSoldNotes is the schema descriptor for sold_notes field.
-	entityDescSoldNotes := entityFields[21].Descriptor()
+	entityDescSoldNotes := entityFields[22].Descriptor()
 	// entity.SoldNotesValidator is a validator for the "sold_notes" field. It is called by the builders before save.
 	entity.SoldNotesValidator = entityDescSoldNotes.Validators[0].(func(string) error)
 	// entityDescID is the schema descriptor for id field.

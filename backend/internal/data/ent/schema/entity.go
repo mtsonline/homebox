@@ -46,6 +46,10 @@ func (Entity) Indexes() []ent.Index {
 		// === WHY: Postgres btree rows cap at ~2.7KB and a QR code can hold more, a hash index has no cap
 		index.Fields("external_code").
 			Annotations(entsql.IndexTypes(map[string]string{dialect.Postgres: "HASH"})),
+		index.Fields("external_code").
+			Edges("group").
+			Unique().
+			Annotations(entsql.IndexWhere("external_code_unique AND external_code <> ''")),
 	}
 }
 
@@ -83,6 +87,8 @@ func (Entity) Fields() []ent.Field {
 		field.String("external_code").
 			Optional().
 			Validate(rejectHomeboxLink),
+		field.Bool("external_code_unique").
+			Default(false),
 
 		// ------------------------------------
 		// Item Warranty
