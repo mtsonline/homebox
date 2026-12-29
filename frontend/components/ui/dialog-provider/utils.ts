@@ -69,7 +69,8 @@ export type DialogParamsMap = {
   };
   [DialogID.CreateEntity]:
     | { baseType: "item"; product?: BarcodeProduct; subItem?: true; externalCode?: string }
-    | { baseType: "location" };
+    | { baseType: "location" }
+    | { resume: true; externalCode?: string };
   [DialogID.ProductImport]?: { barcode?: string };
   [DialogID.Scanner]?: { pick: true };
   [DialogID.EditMaintenance]:

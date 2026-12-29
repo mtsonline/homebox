@@ -11,6 +11,7 @@ import (
 	"github.com/samber/lo"
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services/reporting"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
+	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -172,6 +173,16 @@ func serializeLocation[T ~[]string](location T) string {
 	return strings.Join(location, "/")
 }
 
+func nameFailedLine(line *int, err *error) {
+	var fields validate.FieldErrors
+	if errors.As(*err, &fields) && len(fields) > 0 {
+		*err = errors.New(fields[0].Error)
+	}
+	if *err != nil && *line > 0 {
+		*err = fmt.Errorf("stopped at line %d, everything before it was imported: %w", *line, *err)
+	}
+}
+
 // CsvImport imports entities from a CSV file using the standard defined format.
 //
 // CsvImport applies the following rules/operations
@@ -179,7 +190,7 @@ func serializeLocation[T ~[]string](location T) string {
 //  1. If the entity does not exist, it is created.
 //  2. If the entity has an ImportRef and it exists it is skipped
 //  3. Locations and Tags are created if they do not exist.
-func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.Reader) (int, error) {
+func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.Reader) (_ int, err error) {
 	ctx, span := entityServiceTracer().Start(ctx, "service.EntityService.CsvImport",
 		trace.WithAttributes(attribute.String("group.id", gid.String())))
 	defer span.End()
@@ -187,7 +198,10 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 	_, readSpan := entityServiceTracer().Start(ctx, "service.EntityService.CsvImport.readCsv")
 	sheet := reporting.IOSheet{}
 
-	err := sheet.Read(data)
+	line := 0
+	defer nameFailedLine(&line, &err)
+
+	err = sheet.Read(data)
 	if err != nil {
 		recordServiceSpanError(readSpan, err)
 		readSpan.End()
@@ -276,6 +290,7 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 	finished := 0
 
 	for i := range sheet.Rows {
+		line = i + 2
 		row := sheet.Rows[i]
 
 		rowCtx, rowSpan := entityServiceTracer().Start(importCtx, "service.EntityService.CsvImport.row",
@@ -370,12 +385,13 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 		switch {
 		case createRequired:
 			newEntity := repo.EntityCreate{
-				ImportRef:   row.ImportRef,
-				Name:        row.Name,
-				Description: row.Description,
-				AssetID:     effAID,
-				ParentID:    locationID,
-				TagIDs:      tagIds,
+				ImportRef:    row.ImportRef,
+				Name:         row.Name,
+				Description:  row.Description,
+				AssetID:      effAID,
+				ParentID:     locationID,
+				TagIDs:       tagIds,
+				ExternalCode: row.ExternalCode,
 			}
 
 			entity, err = svc.repo.Entities.Create(ctx, gid, newEntity)
@@ -454,10 +470,8 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 			Notes:  row.Notes,
 			Fields: fields,
 		}
-		if row.ExternalCode != "" {
-			updateEntity.ExternalCode = &row.ExternalCode
-			updateEntity.ExternalCodeUnique = entity.ExternalCodeUnique
-		}
+		updateEntity.ExternalCode = lo.EmptyableToPtr(row.ExternalCode)
+		updateEntity.ExternalCodeUnique = entity.ExternalCodeUnique
 
 		_, err = svc.repo.Entities.UpdateByGroup(ctx, gid, updateEntity)
 		if err != nil {
@@ -472,6 +486,7 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 		rowSpan.End()
 	}
 
+	line = 0
 	if err := svc.patchCSVParentRefs(ctx, gid, sheet.Rows); err != nil {
 		recordServiceSpanError(importSpan, err)
 		recordServiceSpanError(span, err)

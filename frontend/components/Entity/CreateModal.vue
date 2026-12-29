@@ -195,7 +195,7 @@
         "
         :max-length="1000"
       />
-      <FormTextField v-if="externalCodesEnabled" v-model="form.externalCode" :label="$t('items.external_code')" />
+      <ExternalCodeField v-if="externalCodesEnabled" v-model="form.externalCode" :return-to="DialogID.CreateEntity" />
       <TagSelector v-model="form.tags" :tags="tags ?? []" />
       <PhotoUploader
         :label="
@@ -268,6 +268,7 @@
   import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
   import LocationSelector from "~/components/Location/Selector.vue";
   import FormTextField from "~/components/Form/TextField.vue";
+  import ExternalCodeField from "~/components/ExternalCode/Field.vue";
   import FormTextArea from "~/components/Form/TextArea.vue";
   import PhotoUploader from "~/components/Form/PhotoUploader.vue";
   import PhotoUploaderPreview from "~/components/Form/PhotoUploaderPreview.vue";
@@ -638,6 +639,10 @@
 
   onMounted(() => {
     const cleanup = registerOpenDialogCallback(DialogID.CreateEntity, async params => {
+      if ("resume" in params) {
+        form.externalCode = params.externalCode ?? form.externalCode;
+        return;
+      }
       const dialog = ++dialogGeneration;
       resetTemplateSelection();
       const openingTemplateRequest = templateRequestGeneration;
