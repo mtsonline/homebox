@@ -319,16 +319,9 @@ paths:
     get:
       security:
         - Bearer: []
-      description: >-
-        Returns the item or location in the current collection that carries the
-        given external code
-
-        (a pre-existing QR code, barcode or asset tag). The code is passed as a query parameter so
-
-        codes containing slashes or full URLs work. Responds 404 when no entity has the code.
       tags:
         - Entities
-      summary: Lookup Entity by External Code
+      summary: Find Entities by External Code
       parameters:
         - description: External code
           name: code
@@ -342,7 +335,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/repo.EntityOut"
+                type: array
+                items:
+                  $ref: "#/components/schemas/repo.EntitySummary"
   /v1/entities/tree:
     get:
       security:
@@ -3801,11 +3796,6 @@ components:
           x-omitempty: true
           nullable: true
         externalCode:
-          description: |-
-            ExternalCode is a pre-existing third-party code (QR code, barcode,
-            asset tag). Unique within the group; empty means none.
-            At most 255 bytes, counted after surrounding whitespace and control
-            characters (such as a scanner's CR/LF) are removed.
           type: string
           x-omitempty: true
           nullable: true
@@ -3908,7 +3898,6 @@ components:
           x-omitempty: true
           nullable: true
         externalCode:
-          description: ExternalCode is empty when the entity has none.
           type: string
         fields:
           type: array
@@ -4009,9 +3998,6 @@ components:
           x-omitempty: true
           nullable: true
         externalCode:
-          description: |-
-            ExternalCode is optional. Omitted or null leaves it unchanged and
-            "" removes it.
           type: string
           x-omitempty: true
           nullable: true
@@ -4070,7 +4056,6 @@ components:
           x-omitempty: true
           nullable: true
         externalCode:
-          description: ExternalCode is empty when the entity has none.
           type: string
         id:
           type: string
@@ -4377,9 +4362,6 @@ components:
           x-omitempty: true
           nullable: true
         externalCode:
-          description: |-
-            ExternalCode is optional. Omitted or null keeps the current code and
-            "" removes it, so clients that predate the field don't wipe it.
           type: string
           x-omitempty: true
           nullable: true
@@ -4493,9 +4475,6 @@ components:
         currency:
           type: string
         externalCodesEnabled:
-          description: |-
-            ExternalCodesEnabled shows the external code UI (field, scanner
-            lookup) for this group.
           type: boolean
         id:
           type: string
@@ -4535,9 +4514,6 @@ components:
         currency:
           type: string
         externalCodesEnabled:
-          description: |-
-            ExternalCodesEnabled is optional; omitted/null keeps the current
-            setting so older clients don't switch it off.
           type: boolean
           x-omitempty: true
           nullable: true
@@ -5204,13 +5180,6 @@ components:
             precedence; when empty the repository falls back to the group's default.
           type: string
         externalCode:
-          description: >-
-            ExternalCode is an optional pre-existing third-party code for the
-            new entity.
-
-            At most 255 bytes, counted after surrounding whitespace and control
-
-            characters (such as a scanner's CR/LF) are removed.
           type: string
           x-omitempty: true
           nullable: true
