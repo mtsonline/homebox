@@ -39,3 +39,23 @@ func TestCsvImport_FailureNamesTheLineAndLeavesNoItem(t *testing.T) {
 	require.Len(t, items.Items, 1)
 	require.Equal(t, "Drill", items.Items[0].Name)
 }
+
+func TestCsvImport_UniqueCodeIsRefusedForAnotherItem(t *testing.T) {
+	ctx := context.Background()
+	group, err := tRepos.Groups.GroupCreate(ctx, "external-code-csv-unique", uuid.Nil)
+	require.NoError(t, err)
+	itemType, err := tRepos.EntityTypes.GetDefault(ctx, group.ID, false)
+	require.NoError(t, err)
+	_, err = tRepos.Entities.Create(ctx, group.ID, repo.EntityCreate{ImportRef: "ref-1", Name: "Box", EntityTypeID: itemType.ID, ExternalCode: "tag-1", ExternalCodeUnique: true})
+	require.NoError(t, err)
+
+	head := "HB.import_ref,HB.location,HB.name,HB.external_code\n"
+	_, err = tSvc.Entities.CsvImport(ctx, group.ID, strings.NewReader(head+",Shelf,Other box,tag-1\n"))
+	require.ErrorContains(t, err, `stopped at line 2, everything before it was imported: "Box" already has this external code`)
+
+	_, err = tSvc.Entities.CsvImport(ctx, group.ID, strings.NewReader(head+"ref-1,Shelf,Box,tag-1\n"))
+	require.NoError(t, err)
+	box, err := tRepos.Entities.GetByRef(ctx, group.ID, "ref-1")
+	require.NoError(t, err)
+	require.True(t, box.ExternalCodeUnique)
+}

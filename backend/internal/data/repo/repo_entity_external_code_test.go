@@ -113,6 +113,13 @@ func TestExternalCode_UniqueIsChosenPerCode(t *testing.T) {
 	_, err = tRepos.Entities.UpdateByGroup(ctx, tGroup.ID, EntityUpdate{ID: peas.ID, Name: "peas", EntityTypeID: peas.EntityType.ID, ExternalCode: &code})
 	assertTaken(err)
 
+	_, err = tRepos.Entities.CreateFromTemplate(ctx, tGroup.ID, EntityCreateFromTemplate{Name: "from template", EntityTypeID: box.EntityType.ID, Quantity: 1, ExternalCode: code})
+	assertTaken(err)
+	require.ErrorContains(t, err, `"box" already has this external code`)
+	copied, err := tRepos.Entities.Duplicate(ctx, tGroup.ID, box.ID, DuplicateOptions{})
+	require.NoError(t, err)
+	assert.Empty(t, copied.ExternalCode)
+
 	require.NoError(t, tRepos.Entities.Patch(ctx, tGroup.ID, box.ID, EntityPatch{ExternalCode: &code, ExternalCodeUnique: true}))
 	require.NoError(t, tRepos.Entities.Patch(ctx, tGroup.ID, box.ID, EntityPatch{}))
 	box, err = tRepos.Entities.GetOne(ctx, box.ID)

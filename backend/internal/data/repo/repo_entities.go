@@ -2,7 +2,6 @@ package repo
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -1205,18 +1204,25 @@ func (r *EntityRepository) QueryByAssetID(ctx context.Context, gid uuid.UUID, as
 	}, nil
 }
 
-func assertExternalCodeFree(ctx context.Context, c *ent.EntityClient, gid, id uuid.UUID, code string, unique bool) error {
+// === WHY: the write on the group makes these saves wait in line, or a unique and a shared save of one code both get in
+func claimExternalCode(ctx context.Context, tx *ent.Tx, gid, id uuid.UUID, code string, unique bool) error {
 	if code == "" {
 		return nil
 	}
+	if err := tx.Group.UpdateOneID(gid).Exec(ctx); err != nil {
+		return err
+	}
 
-	others := c.Query().Where(entity.HasGroupWith(group.ID(gid)), entity.ExternalCode(code), entity.IDNEQ(id))
+	others := tx.Entity.Query().Where(entity.HasGroupWith(group.ID(gid)), entity.ExternalCode(code), entity.IDNEQ(id))
 	if !unique {
 		others.Where(entity.ExternalCodeUnique(true))
 	}
-	taken, err := others.Exist(ctx)
-	if err == nil && taken {
-		err = validate.NewRequestError(errors.New("another entity already has this external code"), http.StatusConflict)
+	owner, err := others.Select(entity.FieldName).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err == nil {
+		err = validate.NewRequestError(fmt.Errorf("%q already has this external code", owner.Name), http.StatusConflict)
 	}
 	return err
 }
@@ -1459,7 +1465,7 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 		}
 	}()
 
-	if err := assertExternalCodeFree(ctx, tx.Entity, gid, uuid.Nil, strings.TrimSpace(data.ExternalCode), data.ExternalCodeUnique); err != nil {
+	if err := claimExternalCode(ctx, tx, gid, uuid.Nil, strings.TrimSpace(data.ExternalCode), data.ExternalCodeUnique); err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
@@ -1629,7 +1635,7 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 	newEntityID := uuid.New()
 	span.SetAttributes(attribute.String("entity.id", newEntityID.String()))
 
-	if err := assertExternalCodeFree(ctx, tx.Entity, gid, uuid.Nil, strings.TrimSpace(data.ExternalCode), false); err != nil {
+	if err := claimExternalCode(ctx, tx, gid, uuid.Nil, strings.TrimSpace(data.ExternalCode), false); err != nil {
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
@@ -2013,6 +2019,14 @@ func (r *EntityRepository) UpdateByGroup(ctx context.Context, gid uuid.UUID, dat
 		recordSpanError(span, err)
 		return EntityOut{}, err
 	}
+
+	if data.ExternalCode != nil {
+		patch := EntityPatch{ExternalCode: data.ExternalCode, ExternalCodeUnique: data.ExternalCodeUnique}
+		if err := r.Patch(ctx, gid, data.ID, patch); err != nil {
+			recordSpanError(span, err)
+			return EntityOut{}, err
+		}
+	}
 	span.SetAttributes(attribute.Bool("entity.location_override.set", locationOverride != uuid.Nil))
 
 	q := r.db.Entity.Update().Where(entity.ID(data.ID), entity.HasGroupWith(group.ID(gid))).
@@ -2048,14 +2062,6 @@ func (r *EntityRepository) UpdateByGroup(ctx context.Context, gid uuid.UUID, dat
 		q.ClearSoldDate()
 	} else {
 		q.SetSoldDate(t)
-	}
-	if data.ExternalCode != nil {
-		code := strings.TrimSpace(*data.ExternalCode)
-		if err := assertExternalCodeFree(ctx, r.db.Entity, gid, data.ID, code, data.ExternalCodeUnique); err != nil {
-			recordSpanError(span, err)
-			return EntityOut{}, err
-		}
-		q.SetExternalCode(code).SetExternalCodeUnique(data.ExternalCodeUnique)
 	}
 	if t := data.WarrantyExpires.Time(); t.IsZero() {
 		q.ClearWarrantyExpires()
@@ -2358,6 +2364,15 @@ func (r *EntityRepository) Patch(ctx context.Context, gid, id uuid.UUID, data En
 			entity.HasGroupWith(group.ID(gid)),
 		)
 
+	if data.ExternalCode != nil {
+		code := strings.TrimSpace(*data.ExternalCode)
+		if err := claimExternalCode(ctx, tx, gid, id, code, data.ExternalCodeUnique); err != nil {
+			recordSpanError(span, err)
+			return err
+		}
+		q.SetExternalCode(code).SetExternalCodeUnique(data.ExternalCodeUnique)
+	}
+
 	if data.ImportRef != nil {
 		q.SetImportRef(*data.ImportRef)
 	}
@@ -2427,15 +2442,6 @@ func (r *EntityRepository) Patch(ctx context.Context, gid, id uuid.UUID, data En
 
 	if data.EntityTypeID != uuid.Nil {
 		q.SetEntityTypeID(data.EntityTypeID)
-	}
-
-	if data.ExternalCode != nil {
-		code := strings.TrimSpace(*data.ExternalCode)
-		if err := assertExternalCodeFree(ctx, tx.Entity, gid, id, code, data.ExternalCodeUnique); err != nil {
-			recordSpanError(span, err)
-			return err
-		}
-		q.SetExternalCode(code).SetExternalCodeUnique(data.ExternalCodeUnique)
 	}
 
 	_, execSpan := entityTracer().Start(ctx, "repo.EntityRepository.Patch.exec")
