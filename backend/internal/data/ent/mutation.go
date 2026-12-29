@@ -3426,7 +3426,7 @@ func (m *EntityMutation) ExternalCode() (r string, exists bool) {
 // OldExternalCode returns the old "external_code" field's value of the Entity entity.
 // If the Entity object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EntityMutation) OldExternalCode(ctx context.Context) (v *string, err error) {
+func (m *EntityMutation) OldExternalCode(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldExternalCode is only allowed on UpdateOne operations")
 	}
