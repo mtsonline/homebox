@@ -55,6 +55,7 @@
     { field: "description", key: "description" },
     { field: "asset_id", key: "asset_id" },
     { field: "serial_number", key: "serial_number" },
+    { field: "external_code", key: "external_code" },
     { field: "model_number", key: "model_number" },
     { field: "manufacturer", key: "manufacturer" },
     { field: "location", key: "location" },

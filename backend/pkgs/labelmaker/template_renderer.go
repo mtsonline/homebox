@@ -37,6 +37,7 @@ type EntityData struct {
 	Description     string            `json:"description"`
 	AssetID         string            `json:"assetId"`
 	SerialNumber    string            `json:"serialNumber"`
+	ExternalCode    string            `json:"externalCode"`
 	ModelNumber     string            `json:"modelNumber"`
 	Manufacturer    string            `json:"manufacturer"`
 	IsLocation      bool              `json:"isLocation"`
@@ -1250,6 +1251,7 @@ func fieldValues(entity *EntityData) map[string]string {
 		"description":   entity.Description,
 		"asset_id":      entity.AssetID,
 		"serial_number": entity.SerialNumber,
+		"external_code": entity.ExternalCode,
 		"model_number":  entity.ModelNumber,
 		"manufacturer":  entity.Manufacturer,
 		"location":      entity.LocationName,
@@ -1389,6 +1391,7 @@ func (r *TemplateRenderer) RenderPreview(template *TemplateData) ([]byte, error)
 		Description:  "This is a sample item for preview",
 		AssetID:      "000-001",
 		SerialNumber: "SN123456789",
+		ExternalCode: "aruco:5x5_1000:17",
 		ModelNumber:  "MODEL-X100",
 		Manufacturer: "Acme Corp",
 		LocationName: "Storage Room",

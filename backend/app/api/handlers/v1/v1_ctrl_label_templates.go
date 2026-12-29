@@ -387,6 +387,7 @@ func (ctrl *V1Controller) buildEntityData(ctx context.Context, gid, id uuid.UUID
 		Description:  e.Description,
 		AssetID:      e.AssetID.String(),
 		SerialNumber: e.SerialNumber,
+		ExternalCode: e.ExternalCode,
 		ModelNumber:  e.ModelNumber,
 		Manufacturer: e.Manufacturer,
 		IsLocation:   isLocation,

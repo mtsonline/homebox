@@ -20,6 +20,7 @@ export const FIXED_VALUE_SOURCE = "__fixed__";
 export const entityBarcodeContentSources: BarcodeContentSource[] = [
   { value: "asset_id", labelKey: "asset_id", contentType: "alphanumeric" },
   { value: "serial_number", labelKey: "serial_number", contentType: "alphanumeric" },
+  { value: "external_code", labelKey: "external_code", contentType: "alphanumeric" },
   { value: "model_number", labelKey: "model_number", contentType: "alphanumeric" },
   { value: "name", labelKey: "name", contentType: "alphanumeric" },
   { value: "location_path", labelKey: "location_path", contentType: "any" },
@@ -124,6 +125,8 @@ export function sampleContentForSource(source: string): string {
     case "serial_number":
     case "model_number":
       return "ABC-12345678";
+    case "external_code":
+      return "aruco:5x5_1000:17";
     case "name":
     case "item_name":
     case "location_name":
