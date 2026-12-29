@@ -819,7 +819,7 @@ func (_c *EntityCreate) createSpec() (*Entity, *sqlgraph.CreateSpec) {
 	}
 	if value, ok := _c.mutation.ExternalCode(); ok {
 		_spec.SetField(entity.FieldExternalCode, field.TypeString, value)
-		_node.ExternalCode = &value
+		_node.ExternalCode = value
 	}
 	if value, ok := _c.mutation.LifetimeWarranty(); ok {
 		_spec.SetField(entity.FieldLifetimeWarranty, field.TypeBool, value)

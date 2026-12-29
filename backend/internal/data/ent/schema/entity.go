@@ -1,13 +1,26 @@
 package schema
 
 import (
+	"regexp"
+
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/schema/mixins"
+	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
+
+var homeboxLink = regexp.MustCompile(`^[^?#]*/((item|location|tag|label|template)/[0-9a-fA-F-]{36}|(a|assets)/[\d-]+)(/[a-z-]+)?/?([?#]|$)`)
+
+func rejectHomeboxLink(code string) error {
+	if homeboxLink.MatchString(code) {
+		return validate.NewFieldErrors(validate.NewFieldError("externalCode", "Homebox links cannot be used as external codes"))
+	}
+	return nil
+}
 
 // Entity holds the schema definition for the Entity entity.
 type Entity struct {
@@ -30,12 +43,9 @@ func (Entity) Indexes() []ent.Index {
 		index.Fields("serial_number"),
 		index.Fields("archived"),
 		index.Fields("asset_id"),
-		// An external code identifies exactly one entity within a group.
-		// Entities without a code store NULL, which unique indexes treat as
-		// distinct on both SQLite and PostgreSQL.
+		// === WHY: Postgres btree rows cap at ~2.7KB and a QR code can hold more, a hash index has no cap
 		index.Fields("external_code").
-			Edges("group").
-			Unique(),
+			Annotations(entsql.IndexTypes(map[string]string{dialect.Postgres: "HASH"})),
 	}
 }
 
@@ -70,13 +80,9 @@ func (Entity) Fields() []ent.Field {
 		field.String("manufacturer").
 			MaxLen(255).
 			Optional(),
-		// external_code is a pre-existing third-party code (QR code, barcode,
-		// asset tag) attached to the entity. Opt-in per group, see
-		// Group.external_codes_enabled. NULL when unset.
 		field.String("external_code").
-			MaxLen(255).
 			Optional().
-			Nillable(),
+			Validate(rejectHomeboxLink),
 
 		// ------------------------------------
 		// Item Warranty

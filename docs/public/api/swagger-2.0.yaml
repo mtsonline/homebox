@@ -1334,11 +1334,6 @@ definitions:
         x-nullable: true
         x-omitempty: true
       externalCode:
-        description: |-
-          ExternalCode is a pre-existing third-party code (QR code, barcode,
-          asset tag). Unique within the group; empty means none.
-          At most 255 bytes, counted after surrounding whitespace and control
-          characters (such as a scanner's CR/LF) are removed.
         type: string
         x-nullable: true
         x-omitempty: true
@@ -1443,7 +1438,6 @@ definitions:
         x-nullable: true
         x-omitempty: true
       externalCode:
-        description: ExternalCode is empty when the entity has none.
         type: string
       fields:
         items:
@@ -1541,9 +1535,6 @@ definitions:
         x-nullable: true
         x-omitempty: true
       externalCode:
-        description: |-
-          ExternalCode is optional. Omitted or null leaves it unchanged and
-          "" removes it.
         type: string
         x-nullable: true
         x-omitempty: true
@@ -1602,7 +1593,6 @@ definitions:
         x-nullable: true
         x-omitempty: true
       externalCode:
-        description: ExternalCode is empty when the entity has none.
         type: string
       id:
         type: string
@@ -1904,9 +1894,6 @@ definitions:
         x-nullable: true
         x-omitempty: true
       externalCode:
-        description: |-
-          ExternalCode is optional. Omitted or null keeps the current code and
-          "" removes it, so clients that predate the field don't wipe it.
         type: string
         x-nullable: true
         x-omitempty: true
@@ -2020,9 +2007,6 @@ definitions:
       currency:
         type: string
       externalCodesEnabled:
-        description: |-
-          ExternalCodesEnabled shows the external code UI (field, scanner
-          lookup) for this group.
         type: boolean
       id:
         type: string
@@ -2062,9 +2046,6 @@ definitions:
       currency:
         type: string
       externalCodesEnabled:
-        description: |-
-          ExternalCodesEnabled is optional; omitted/null keeps the current
-          setting so older clients don't switch it off.
         type: boolean
         x-nullable: true
         x-omitempty: true
@@ -2726,10 +2707,6 @@ definitions:
           precedence; when empty the repository falls back to the group's default.
         type: string
       externalCode:
-        description: |-
-          ExternalCode is an optional pre-existing third-party code for the new entity.
-          At most 255 bytes, counted after surrounding whitespace and control
-          characters (such as a scanner's CR/LF) are removed.
         type: string
         x-nullable: true
         x-omitempty: true
@@ -3667,10 +3644,6 @@ paths:
       - Entities
   /v1/entities/lookup:
     get:
-      description: |-
-        Returns the item or location in the current collection that carries the given external code
-        (a pre-existing QR code, barcode or asset tag). The code is passed as a query parameter so
-        codes containing slashes or full URLs work. Responds 404 when no entity has the code.
       parameters:
       - description: External code
         in: query
@@ -3683,10 +3656,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/repo.EntityOut'
+            items:
+              $ref: '#/definitions/repo.EntitySummary'
+            type: array
       security:
       - Bearer: []
-      summary: Lookup Entity by External Code
+      summary: Find Entities by External Code
       tags:
       - Entities
   /v1/entities/tree:

@@ -138,9 +138,6 @@
 
   const searching = ref(false);
   const barcode = ref<string>("");
-  // The barcode the shown products were found with. The input can be edited
-  // after the lookup, so it isn't a reliable source for the import.
-  const productsBarcode = ref<string>("");
   const products = ref<BarcodeProduct[] | null>(null);
   const selectedRow = ref(-1);
   const errorMessage = ref<string | null>(null);
@@ -188,7 +185,6 @@
       selectedRow.value = -1;
       errorMessage.value = null;
       products.value = null;
-      productsBarcode.value = "";
       barcode.value = params?.barcode ?? "";
       if (barcode.value) void retrieveProductInfo(barcode.value);
     });
@@ -215,7 +211,6 @@
         params: {
           baseType: "item",
           product: p,
-          barcode: productsBarcode.value,
         },
       });
     }
@@ -225,7 +220,6 @@
     if (searching.value) return;
     errorMessage.value = null;
     products.value = null;
-    productsBarcode.value = "";
     selectedRow.value = -1;
 
     if (!barcode || barcode.trim().length === 0 || !/^[0-9]+$/.test(barcode)) {
@@ -251,7 +245,6 @@
         }
 
         products.value = result.data;
-        productsBarcode.value = barcode.trim();
       }
     } catch (error) {
       if (lookup !== pendingLookup) return;

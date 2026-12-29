@@ -146,7 +146,7 @@ var (
 		{Name: "serial_number", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "model_number", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "manufacturer", Type: field.TypeString, Nullable: true, Size: 255},
-		{Name: "external_code", Type: field.TypeString, Nullable: true, Size: 255},
+		{Name: "external_code", Type: field.TypeString, Nullable: true},
 		{Name: "lifetime_warranty", Type: field.TypeBool, Default: false},
 		{Name: "warranty_expires", Type: field.TypeTime, Nullable: true},
 		{Name: "warranty_details", Type: field.TypeString, Nullable: true, Size: 1000},
@@ -226,9 +226,14 @@ var (
 				Columns: []*schema.Column{EntitiesColumns[10]},
 			},
 			{
-				Name:    "entity_external_code_group_entities",
-				Unique:  true,
-				Columns: []*schema.Column{EntitiesColumns[15], EntitiesColumns[30]},
+				Name:    "entity_external_code",
+				Unique:  false,
+				Columns: []*schema.Column{EntitiesColumns[15]},
+				Annotation: &entsql.IndexAnnotation{
+					Types: map[string]string{
+						"postgres": "HASH",
+					},
+				},
 			},
 		},
 	}

@@ -17,7 +17,6 @@
   import BaseContainer from "@/components/Base/Container.vue";
   import SearchFilter from "~/components/Search/Filter.vue";
   import ItemViewSelectable from "~/components/Item/View/Selectable.vue";
-  import ExternalCodeSearchMatch from "~/components/ExternalCode/SearchMatch.vue";
   import type { LocationQueryRaw } from "vue-router";
 
   const { t } = useI18n();
@@ -671,7 +670,6 @@
     </div>
 
     <section>
-      <ExternalCodeSearchMatch :query="query" />
       <ItemViewSelectable
         :title="$t('global.results')"
         :items="items"
