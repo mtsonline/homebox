@@ -1123,6 +1123,7 @@ definitions:
     - ean13
     - ean8
     - upca
+    - aruco
     type: string
     x-enum-varnames:
     - BarcodeQR
@@ -1132,6 +1133,7 @@ definitions:
     - BarcodeEAN13
     - BarcodeEAN8
     - BarcodeUPCA
+    - BarcodeAruco
   labelmaker.BarcodeFormatInfo:
     properties:
       contentType:

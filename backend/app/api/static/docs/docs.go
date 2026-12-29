@@ -5400,7 +5400,8 @@ const docTemplate = `{
                 "datamatrix",
                 "ean13",
                 "ean8",
-                "upca"
+                "upca",
+                "aruco"
             ],
             "x-enum-varnames": [
                 "BarcodeQR",
@@ -5409,7 +5410,8 @@ const docTemplate = `{
                 "BarcodeDataMatrix",
                 "BarcodeEAN13",
                 "BarcodeEAN8",
-                "BarcodeUPCA"
+                "BarcodeUPCA",
+                "BarcodeAruco"
             ]
         },
         "labelmaker.BarcodeFormatInfo": {

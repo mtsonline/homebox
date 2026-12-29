@@ -3583,6 +3583,7 @@ components:
         - ean13
         - ean8
         - upca
+        - aruco
       x-enum-varnames:
         - BarcodeQR
         - BarcodeCode128
@@ -3591,6 +3592,7 @@ components:
         - BarcodeEAN13
         - BarcodeEAN8
         - BarcodeUPCA
+        - BarcodeAruco
     labelmaker.BarcodeFormatInfo:
       type: object
       properties:

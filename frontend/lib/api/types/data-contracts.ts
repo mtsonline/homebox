@@ -52,6 +52,7 @@ export enum LabelmakerBarcodeFormat {
   BarcodeEAN13 = "ean13",
   BarcodeEAN8 = "ean8",
   BarcodeUPCA = "upca",
+  BarcodeAruco = "aruco",
 }
 
 export enum ExportStatus {
