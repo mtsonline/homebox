@@ -131,6 +131,11 @@ func ExternalCode(v string) predicate.Entity {
 	return predicate.Entity(sql.FieldEQ(FieldExternalCode, v))
 }
 
+// ExternalCodeUnique applies equality check predicate on the "external_code_unique" field. It's identical to ExternalCodeUniqueEQ.
+func ExternalCodeUnique(v bool) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldExternalCodeUnique, v))
+}
+
 // LifetimeWarranty applies equality check predicate on the "lifetime_warranty" field. It's identical to LifetimeWarrantyEQ.
 func LifetimeWarranty(v bool) predicate.Entity {
 	return predicate.Entity(sql.FieldEQ(FieldLifetimeWarranty, v))
@@ -964,6 +969,16 @@ func ExternalCodeEqualFold(v string) predicate.Entity {
 // ExternalCodeContainsFold applies the ContainsFold predicate on the "external_code" field.
 func ExternalCodeContainsFold(v string) predicate.Entity {
 	return predicate.Entity(sql.FieldContainsFold(FieldExternalCode, v))
+}
+
+// ExternalCodeUniqueEQ applies the EQ predicate on the "external_code_unique" field.
+func ExternalCodeUniqueEQ(v bool) predicate.Entity {
+	return predicate.Entity(sql.FieldEQ(FieldExternalCodeUnique, v))
+}
+
+// ExternalCodeUniqueNEQ applies the NEQ predicate on the "external_code_unique" field.
+func ExternalCodeUniqueNEQ(v bool) predicate.Entity {
+	return predicate.Entity(sql.FieldNEQ(FieldExternalCodeUnique, v))
 }
 
 // LifetimeWarrantyEQ applies the EQ predicate on the "lifetime_warranty" field.

@@ -65,16 +65,14 @@ type (
 		CreatedAt time.Time `json:"createdAt,omitempty"`
 		UpdatedAt time.Time `json:"updatedAt,omitempty"`
 		Currency  string    `json:"currency,omitempty"`
-		// ExternalCodesEnabled shows the external code UI (field, scanner
-		// lookup) for this group.
+
 		ExternalCodesEnabled bool `json:"externalCodesEnabled"`
 	}
 
 	GroupUpdate struct {
 		Name     string `json:"name"`
 		Currency string `json:"currency"`
-		// ExternalCodesEnabled is optional; omitted/null keeps the current
-		// setting so older clients don't switch it off.
+
 		ExternalCodesEnabled *bool `json:"externalCodesEnabled,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 

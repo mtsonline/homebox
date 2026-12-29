@@ -146,7 +146,8 @@ var (
 		{Name: "serial_number", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "model_number", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "manufacturer", Type: field.TypeString, Nullable: true, Size: 255},
-		{Name: "external_code", Type: field.TypeString, Nullable: true, Size: 255},
+		{Name: "external_code", Type: field.TypeString, Nullable: true},
+		{Name: "external_code_unique", Type: field.TypeBool, Default: false},
 		{Name: "lifetime_warranty", Type: field.TypeBool, Default: false},
 		{Name: "warranty_expires", Type: field.TypeTime, Nullable: true},
 		{Name: "warranty_details", Type: field.TypeString, Nullable: true, Size: 1000},
@@ -171,25 +172,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "entities_entities_children",
-				Columns:    []*schema.Column{EntitiesColumns[27]},
-				RefColumns: []*schema.Column{EntitiesColumns[0]},
-				OnDelete:   schema.SetNull,
-			},
-			{
-				Symbol:     "entities_entities_location_entities",
 				Columns:    []*schema.Column{EntitiesColumns[28]},
 				RefColumns: []*schema.Column{EntitiesColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
-				Symbol:     "entities_entity_types_entities",
+				Symbol:     "entities_entities_location_entities",
 				Columns:    []*schema.Column{EntitiesColumns[29]},
+				RefColumns: []*schema.Column{EntitiesColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "entities_entity_types_entities",
+				Columns:    []*schema.Column{EntitiesColumns[30]},
 				RefColumns: []*schema.Column{EntityTypesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "entities_groups_entities",
-				Columns:    []*schema.Column{EntitiesColumns[30]},
+				Columns:    []*schema.Column{EntitiesColumns[31]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -226,9 +227,22 @@ var (
 				Columns: []*schema.Column{EntitiesColumns[10]},
 			},
 			{
+				Name:    "entity_external_code",
+				Unique:  false,
+				Columns: []*schema.Column{EntitiesColumns[15]},
+				Annotation: &entsql.IndexAnnotation{
+					Types: map[string]string{
+						"postgres": "HASH",
+					},
+				},
+			},
+			{
 				Name:    "entity_external_code_group_entities",
 				Unique:  true,
-				Columns: []*schema.Column{EntitiesColumns[15], EntitiesColumns[30]},
+				Columns: []*schema.Column{EntitiesColumns[15], EntitiesColumns[31]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "external_code_unique AND external_code <> ''",
+				},
 			},
 		},
 	}

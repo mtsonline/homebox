@@ -489,14 +489,13 @@ const docTemplate = `{
                         "Bearer": []
                     }
                 ],
-                "description": "Returns the item or location in the current collection that carries the given external code\n(a pre-existing QR code, barcode or asset tag). The code is passed as a query parameter so\ncodes containing slashes or full URLs work. Responds 404 when no entity has the code.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Entities"
                 ],
-                "summary": "Lookup Entity by External Code",
+                "summary": "Find Entities by External Code",
                 "parameters": [
                     {
                         "type": "string",
@@ -510,7 +509,10 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/repo.EntityOut"
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/repo.EntitySummary"
+                            }
                         }
                     }
                 }
@@ -4085,6 +4087,10 @@ const docTemplate = `{
                     "description": "ExternalCode holds the value of the \"external_code\" field.",
                     "type": "string"
                 },
+                "external_code_unique": {
+                    "description": "ExternalCodeUnique holds the value of the \"external_code_unique\" field.",
+                    "type": "boolean"
+                },
                 "id": {
                     "description": "ID of the ent.",
                     "type": "string"
@@ -5398,7 +5404,8 @@ const docTemplate = `{
                 "datamatrix",
                 "ean13",
                 "ean8",
-                "upca"
+                "upca",
+                "aruco"
             ],
             "x-enum-varnames": [
                 "BarcodeQR",
@@ -5407,7 +5414,8 @@ const docTemplate = `{
                 "BarcodeDataMatrix",
                 "BarcodeEAN13",
                 "BarcodeEAN8",
-                "BarcodeUPCA"
+                "BarcodeUPCA",
+                "BarcodeAruco"
             ]
         },
         "labelmaker.BarcodeFormatInfo": {
@@ -5696,8 +5704,12 @@ const docTemplate = `{
                     "x-omitempty": true
                 },
                 "externalCode": {
-                    "description": "ExternalCode is a pre-existing third-party code (QR code, barcode,\nasset tag). Unique within the group; empty means none.\nAt most 255 bytes, counted after surrounding whitespace and control\ncharacters (such as a scanner's CR/LF) are removed.",
                     "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
                     "x-nullable": true,
                     "x-omitempty": true
                 },
@@ -5837,8 +5849,10 @@ const docTemplate = `{
                     "x-omitempty": true
                 },
                 "externalCode": {
-                    "description": "ExternalCode is empty when the entity has none.",
                     "type": "string"
+                },
+                "externalCodeUnique": {
+                    "type": "boolean"
                 },
                 "fields": {
                     "type": "array",
@@ -5972,8 +5986,12 @@ const docTemplate = `{
                     "x-omitempty": true
                 },
                 "externalCode": {
-                    "description": "ExternalCode is optional. Omitted or null leaves it unchanged and\n\"\" removes it.",
                     "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
                     "x-nullable": true,
                     "x-omitempty": true
                 },
@@ -6056,8 +6074,10 @@ const docTemplate = `{
                     "x-omitempty": true
                 },
                 "externalCode": {
-                    "description": "ExternalCode is empty when the entity has none.",
                     "type": "string"
+                },
+                "externalCodeUnique": {
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "string"
@@ -6488,8 +6508,12 @@ const docTemplate = `{
                     "x-omitempty": true
                 },
                 "externalCode": {
-                    "description": "ExternalCode is optional. Omitted or null keeps the current code and\n\"\" removes it, so clients that predate the field don't wipe it.",
                     "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
                     "x-nullable": true,
                     "x-omitempty": true
                 },
@@ -6638,7 +6662,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "externalCodesEnabled": {
-                    "description": "ExternalCodesEnabled shows the external code UI (field, scanner\nlookup) for this group.",
                     "type": "boolean"
                 },
                 "id": {
@@ -6699,7 +6722,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "externalCodesEnabled": {
-                    "description": "ExternalCodesEnabled is optional; omitted/null keeps the current\nsetting so older clients don't switch it off.",
                     "type": "boolean",
                     "x-nullable": true,
                     "x-omitempty": true
@@ -7675,7 +7697,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "externalCode": {
-                    "description": "ExternalCode is an optional pre-existing third-party code for the new entity.\nAt most 255 bytes, counted after surrounding whitespace and control\ncharacters (such as a scanner's CR/LF) are removed.",
                     "type": "string",
                     "x-nullable": true,
                     "x-omitempty": true

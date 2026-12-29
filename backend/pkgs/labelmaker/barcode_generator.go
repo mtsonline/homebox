@@ -28,6 +28,7 @@ const (
 	BarcodeEAN13      BarcodeFormat = "ean13"
 	BarcodeEAN8       BarcodeFormat = "ean8"
 	BarcodeUPCA       BarcodeFormat = "upca"
+	BarcodeAruco      BarcodeFormat = "aruco"
 )
 
 // BarcodeOptions contains configuration for barcode generation
@@ -72,6 +73,8 @@ func GenerateBarcode(format BarcodeFormat, content string, opts BarcodeOptions) 
 		bc, err = generateEAN8(content)
 	case BarcodeUPCA:
 		bc, err = generateUPCA(content)
+	case BarcodeAruco:
+		bc, err = generateAruco(content)
 	default:
 		return nil, fmt.Errorf("unsupported barcode format: %s", format)
 	}
@@ -227,6 +230,7 @@ func GetSupportedFormats() []BarcodeFormat {
 		BarcodeEAN13,
 		BarcodeEAN8,
 		BarcodeUPCA,
+		BarcodeAruco,
 	}
 }
 
@@ -307,6 +311,14 @@ func GetBarcodeFormatInfo() []BarcodeFormatInfo {
 			Is2D:        false,
 			MaxLength:   12,
 			ContentType: ContentTypeNumeric,
+		},
+		{
+			Format:      BarcodeAruco,
+			Name:        "ArUco 5x5",
+			Description: "Marker with an ID from 0 to 999 that a camera can locate from a distance",
+			Is2D:        true,
+			MaxLength:   0,
+			ContentType: ContentTypeAlphanumeric,
 		},
 	}
 }

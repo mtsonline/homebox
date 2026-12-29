@@ -34,7 +34,6 @@
   import ItemImageDialog from "~/components/Item/ImageDialog.vue";
   import LocationCard from "~/components/Location/Card.vue";
   import TagChip from "~/components/Tag/Chip.vue";
-  import ExternalCodeDetailValue from "~/components/ExternalCode/DetailValue.vue";
 
   definePageMeta({
     middleware: ["auth"],
@@ -47,11 +46,11 @@
   const route = useRoute();
   const api = useUserApi();
   const preferences = useViewPreferences();
-  const { enabled: externalCodesEnabled } = useExternalCodes();
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const locationId = computed<string>(() => route.params.id as string);
 
-  const { data: location, refresh } = useAsyncData(locationId.value, async () => {
+  const { data: location } = useAsyncData(locationId.value, async () => {
     const { data, error } = await api.items.getLocation(locationId.value);
     if (error) {
       toast.error(t("locations.toast.failed_load_location"));
@@ -180,6 +179,9 @@
         type: "markdown",
         text: location.value.notes,
       },
+      ...(externalCodesEnabled.value
+        ? [{ name: "items.external_code", text: location.value.externalCode, copyable: true }]
+        : []),
       ...(location.value.fields || []).map(field => {
         return {
           name: field.name,
@@ -188,19 +190,11 @@
       }),
     ];
 
-    const details = preferences.value.showEmpty ? ret : filterZeroValues(ret);
-
-    // External code: shown (even when empty) whenever the collection uses
-    // them, so a code can be scanned onto the location right here.
-    if (externalCodesEnabled.value) {
-      details.unshift({
-        name: "external_code.label",
-        text: location.value.externalCode,
-        slot: "external_code",
-      });
+    if (!preferences.value.showEmpty) {
+      return filterZeroValues(ret);
     }
 
-    return details;
+    return ret;
   });
 
   const { data: items, refresh: refreshItemList } = useAsyncData(
@@ -328,16 +322,7 @@
       <!-- Details (notes, custom fields) -->
       <BaseCard v-if="locationDetails.length > 0" class="mt-4">
         <template #title> {{ $t("global.details") }} </template>
-        <DetailsSection :details="locationDetails">
-          <template #external_code>
-            <ExternalCodeDetailValue
-              :code="location.externalCode"
-              :entity-id="location.id"
-              :entity-name="location.name"
-              @updated="refresh()"
-            />
-          </template>
-        </DetailsSection>
+        <DetailsSection :details="locationDetails" />
       </BaseCard>
 
       <!-- Attachments (non-photo) -->

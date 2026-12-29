@@ -6,6 +6,7 @@
         "delete_confirm": "Are you sure you want to delete this collection? This action cannot be undone.",
         "deleted_collection": "Collection deleted.",
         "expires_at": "Expires",
+        "external_codes": "Attach existing QR codes, barcodes or asset tags to items and locations",
         "invite_token": "Token",
         "invite_token_hidden": "No longer visible",
         "invite_token_warning": "Invite tokens are only shown once. Copy the link now; you will not be able to view this token again after leaving or refreshing this page.",
@@ -54,16 +55,12 @@
             "import_dialog": {
                 "change_warning": "Behavior for imports with existing import_refs has changed. If an import_ref is present in the CSV file, the \nitem will be updated with the values in the CSV file.",
                 "description": "Import a CSV file containing your items, labels, and locations. See documentation for more information on the \nrequired format.",
-                "earlier_failed": "The earlier import of {file} did not finish.",
-                "file_label": "CSV or TSV file to import",
-                "refused": "The file was not imported. Nothing was changed unless the message below says otherwise.",
                 "title": "Import CSV File",
                 "toast": {
                     "import_failed": "Import failed. Please try again later.",
                     "import_success": "Import successful!",
                     "please_select_file": "Please select a file to import."
-                },
-                "unconfirmed": "The import could not be confirmed. Some rows may already have been imported: check your items before you import the file again."
+                }
             },
             "outdated": {
                 "current_version": "Current Version",
@@ -543,6 +540,7 @@
                     "description": "Description",
                     "asset_id": "Asset ID",
                     "serial_number": "Serial Number",
+                    "external_code": "External Code",
                     "model_number": "Model Number",
                     "manufacturer": "Manufacturer",
                     "location": "Location",
@@ -567,6 +565,7 @@
                     "asset_url": "Asset URL",
                     "asset_id": "Asset ID",
                     "serial_number": "Serial Number",
+                    "external_code": "External Code",
                     "model_number": "Model Number",
                     "name": "Name",
                     "location_path": "Location Path",
@@ -806,57 +805,6 @@
     "errors": {
         "api_failure": "Backend API call failed: "
     },
-    "external_code": {
-        "detail": {
-            "assign": "Assign an external code by scanning",
-            "none": "None",
-            "replace": "Replace the external code by scanning"
-        },
-        "field": {
-            "barcode_used": "Barcode {code} entered as external code",
-            "camera_preview": "Camera preview",
-            "conflict": "This code is already assigned to",
-            "help": "Optional. An existing QR code, barcode or asset tag on this object. Type it, use a handheld scanner, or scan it with the camera.",
-            "scan": "Scan code with the camera",
-            "scanned": "Code scanned: {code}",
-            "stop_scan": "Stop scanning",
-            "use_barcode": "Use barcode {code}"
-        },
-        "homebox_link_not_allowed": "This is a Homebox link (item, location, tag or asset label). Scanning it always opens that page, so it can't be used as an external code.",
-        "label": "External code",
-        "scanner": {
-            "assign": "Assign code",
-            "assign_description": "Scan the existing code on this object, or type it below.",
-            "assign_existing": "Assign to existing…",
-            "assign_title": "Scan external code for {name}",
-            "assign_to": "Item or location",
-            "create_item": "New item",
-            "create_location": "New location",
-            "found": "Found {name}",
-            "manual_label": "Enter code manually",
-            "manual_submit": "Look up",
-            "scan_again": "Scan again",
-            "unknown": "Unknown code:",
-            "unknown_announcement": "Unknown code {code}. Choose what to do with it."
-        },
-        "search": {
-            "exact_match_item": "Item with external code",
-            "exact_match_location": "Location with external code",
-            "ignores_filters": "Found directly by its external code; the search filters don't apply to it."
-        },
-        "settings": {
-            "description": "Attach existing QR codes, barcodes or asset tags to items and locations, then find them by scanning or searching for those codes. Off by default; existing codes are kept when you turn it off again.",
-            "label": "External codes"
-        },
-        "toast": {
-            "already_assigned": "This code is already assigned here",
-            "assign_failed": "Failed to assign the external code",
-            "assign_unavailable": "Can't search for items and locations right now. Please try again.",
-            "assigned": "External code assigned",
-            "conflict": "This external code is already assigned to another item or location"
-        },
-        "too_long": "This code is too long: at most 255 bytes are stored, which is fewer characters for text with accents or other non-ASCII letters."
-    },
     "global": {
         "actions": "Actions",
         "add": "Add",
@@ -1027,6 +975,8 @@
             "view_image": "View Image"
         },
         "edit_details": "Edit Details",
+        "external_code": "External code",
+        "external_code_unique": "Only one entity can have this code",
         "field": "Field",
         "field_selector": "Field Selector",
         "field_value": "Field Value",
@@ -1106,6 +1056,7 @@
             "child_location_desync": "Parent item cleared — the item now lives directly in the selected location",
             "clipboard_read_failed": "Couldn't read the clipboard — check your browser's clipboard permissions",
             "error_loading_parent_data": "Something went wrong trying to load parent data",
+            "external_code_taken": "Another entity already has this external code",
             "failed_adjust_quantity": "Failed to adjust quantity",
             "failed_delete_attachment": "Failed to delete attachment",
             "failed_delete_item": "Failed to delete item",
@@ -1474,14 +1425,21 @@
         }
     },
     "scanner": {
+        "assign_code": "Or assign it to an existing entity",
         "barcode_detected_message": "product barcode detected",
         "barcode_fetch_data": "Fetch product data",
+        "create_with_code": "Create entity",
         "error": "An error occurred while scanning",
+        "homebox_link": "Homebox links cannot be used as external codes",
         "invalid_url": "Invalid barcode URL",
+        "multiple_matches": "This code belongs to more than one entity:",
         "no_sources": "No video sources available",
         "permission_denied": "Camera permission denied, please allow access to the camera in your browser settings",
+        "replace_code": "{name} already has the external code {code}. Replace it?",
+        "scan_again": "Scan again",
         "select_video_source": "Pick a video source",
         "title": "Scanner",
+        "unknown_code": "Unknown code:",
         "unsupported": "Media Stream API is not supported without HTTPS"
     },
     "scanner_ar": {

@@ -279,6 +279,20 @@ func (_u *EntityUpdate) ClearExternalCode() *EntityUpdate {
 	return _u
 }
 
+// SetExternalCodeUnique sets the "external_code_unique" field.
+func (_u *EntityUpdate) SetExternalCodeUnique(v bool) *EntityUpdate {
+	_u.mutation.SetExternalCodeUnique(v)
+	return _u
+}
+
+// SetNillableExternalCodeUnique sets the "external_code_unique" field if the given value is not nil.
+func (_u *EntityUpdate) SetNillableExternalCodeUnique(v *bool) *EntityUpdate {
+	if v != nil {
+		_u.SetExternalCodeUnique(*v)
+	}
+	return _u
+}
+
 // SetLifetimeWarranty sets the "lifetime_warranty" field.
 func (_u *EntityUpdate) SetLifetimeWarranty(v bool) *EntityUpdate {
 	_u.mutation.SetLifetimeWarranty(v)
@@ -971,6 +985,9 @@ func (_u *EntityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.ExternalCodeCleared() {
 		_spec.ClearField(entity.FieldExternalCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.ExternalCodeUnique(); ok {
+		_spec.SetField(entity.FieldExternalCodeUnique, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.LifetimeWarranty(); ok {
 		_spec.SetField(entity.FieldLifetimeWarranty, field.TypeBool, value)
@@ -1679,6 +1696,20 @@ func (_u *EntityUpdateOne) SetNillableExternalCode(v *string) *EntityUpdateOne {
 // ClearExternalCode clears the value of the "external_code" field.
 func (_u *EntityUpdateOne) ClearExternalCode() *EntityUpdateOne {
 	_u.mutation.ClearExternalCode()
+	return _u
+}
+
+// SetExternalCodeUnique sets the "external_code_unique" field.
+func (_u *EntityUpdateOne) SetExternalCodeUnique(v bool) *EntityUpdateOne {
+	_u.mutation.SetExternalCodeUnique(v)
+	return _u
+}
+
+// SetNillableExternalCodeUnique sets the "external_code_unique" field if the given value is not nil.
+func (_u *EntityUpdateOne) SetNillableExternalCodeUnique(v *bool) *EntityUpdateOne {
+	if v != nil {
+		_u.SetExternalCodeUnique(*v)
+	}
 	return _u
 }
 
@@ -2404,6 +2435,9 @@ func (_u *EntityUpdateOne) sqlSave(ctx context.Context) (_node *Entity, err erro
 	}
 	if _u.mutation.ExternalCodeCleared() {
 		_spec.ClearField(entity.FieldExternalCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.ExternalCodeUnique(); ok {
+		_spec.SetField(entity.FieldExternalCodeUnique, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.LifetimeWarranty(); ok {
 		_spec.SetField(entity.FieldLifetimeWarranty, field.TypeBool, value)

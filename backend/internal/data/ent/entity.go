@@ -49,7 +49,9 @@ type Entity struct {
 	// Manufacturer holds the value of the "manufacturer" field.
 	Manufacturer string `json:"manufacturer,omitempty"`
 	// ExternalCode holds the value of the "external_code" field.
-	ExternalCode *string `json:"external_code,omitempty"`
+	ExternalCode string `json:"external_code,omitempty"`
+	// ExternalCodeUnique holds the value of the "external_code_unique" field.
+	ExternalCodeUnique bool `json:"external_code_unique,omitempty"`
 	// LifetimeWarranty holds the value of the "lifetime_warranty" field.
 	LifetimeWarranty bool `json:"lifetime_warranty,omitempty"`
 	// WarrantyExpires holds the value of the "warranty_expires" field.
@@ -212,7 +214,7 @@ func (*Entity) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case entity.FieldInsured, entity.FieldArchived, entity.FieldSyncChildEntityLocations, entity.FieldLifetimeWarranty, entity.FieldNotifyWarrantyExpiration:
+		case entity.FieldInsured, entity.FieldArchived, entity.FieldSyncChildEntityLocations, entity.FieldExternalCodeUnique, entity.FieldLifetimeWarranty, entity.FieldNotifyWarrantyExpiration:
 			values[i] = new(sql.NullBool)
 		case entity.FieldQuantity, entity.FieldPurchasePrice, entity.FieldSoldPrice:
 			values[i] = new(sql.NullFloat64)
@@ -341,8 +343,13 @@ func (_m *Entity) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field external_code", values[i])
 			} else if value.Valid {
-				_m.ExternalCode = new(string)
-				*_m.ExternalCode = value.String
+				_m.ExternalCode = value.String
+			}
+		case entity.FieldExternalCodeUnique:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field external_code_unique", values[i])
+			} else if value.Valid {
+				_m.ExternalCodeUnique = value.Bool
 			}
 		case entity.FieldLifetimeWarranty:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -566,10 +573,11 @@ func (_m *Entity) String() string {
 	builder.WriteString("manufacturer=")
 	builder.WriteString(_m.Manufacturer)
 	builder.WriteString(", ")
-	if v := _m.ExternalCode; v != nil {
-		builder.WriteString("external_code=")
-		builder.WriteString(*v)
-	}
+	builder.WriteString("external_code=")
+	builder.WriteString(_m.ExternalCode)
+	builder.WriteString(", ")
+	builder.WriteString("external_code_unique=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ExternalCodeUnique))
 	builder.WriteString(", ")
 	builder.WriteString("lifetime_warranty=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LifetimeWarranty))

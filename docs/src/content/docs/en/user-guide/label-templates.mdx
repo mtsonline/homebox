@@ -72,7 +72,7 @@ field works on either kind of label:
 | Field | Prints |
 | --- | --- |
 | `{{name}}`, `{{description}}`, `{{notes}}` | The name, description and notes |
-| `{{asset_id}}`, `{{serial_number}}`, `{{model_number}}`, `{{manufacturer}}` | Identification fields |
+| `{{asset_id}}`, `{{serial_number}}`, `{{external_code}}`, `{{model_number}}`, `{{manufacturer}}` | Identification fields |
 | `{{location}}`, `{{location_path}}` | The location and its full path, for example `Garage > Shelf B`. On a location label this is the location itself |
 | `{{tags}}`, `{{quantity}}`, `{{item_count}}` | Comma-separated tags, the quantity, and the number of items stored there |
 | `{{item_url}}`, `{{location_url}}`, `{{asset_url}}` | Links back to HomeBox, handy inside a QR code. `{{asset_url}}` is the `/a/<asset id>` link, which keeps working if the asset ID moves to another item |
@@ -81,14 +81,17 @@ field works on either kind of label:
 
 Templates made with the older names (`{{item_name}}`, `{{location_name}}`, `{{path}}`, `{{labels}}`) keep working.
 
-**Barcodes** are added from the tool rail. Pick the symbology (QR code, DataMatrix, Code 128, Code 39, EAN-13, EAN-8
-or UPC-A) and what it should encode. Only compatible sources are offered: a numeric-only symbology such as EAN cannot
+**Barcodes** are added from the tool rail. Pick the symbology (QR code, DataMatrix, Code 128, Code 39, EAN-13, EAN-8,
+UPC-A or ArUco) and what it should encode. Only compatible sources are offered: a numeric-only symbology such as EAN cannot
 encode a URL or an asset id, so it offers a **Fixed value** instead, a number you type in the Element tab that prints
 the same on every label. Linear symbologies (Code 128, Code 39) do not offer URLs or the item id either: a 60-character
 URL needs around 700 bars, more than a small label has printer dots, so those belong in a QR code or DataMatrix. The
 Element tab warns when a linear barcode would get fewer than two printer dots per bar at the template's resolution;
 widen the element or pick a shorter source such as the asset id. The data source and fixed value of a selected barcode
 can be changed in the Element tab at any time. The canvas shows a placeholder; the print preview shows the real code.
+
+**ArUco** prints a marker of the 5x5_1000 dictionary, which a camera can find and locate from a distance. It takes an ID from
+0 to 999, on its own or as `aruco:5x5_1000:<id>` in the external code.
 
 **Images** such as a logo are embedded in the template, so keep them small (under 512 KB). PNG, JPEG and GIF work.
 
