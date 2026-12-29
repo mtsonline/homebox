@@ -47,9 +47,7 @@
   const route = useRoute();
   const api = useUserApi();
   const preferences = useViewPreferences();
-  const { enabled: externalCodesEnabled } = useExternalCodes();
-  // The code as loaded; saves only send externalCode when it was changed.
-  const loadedExternalCode = ref<string | null | undefined>(undefined);
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const entityTypeStore = useEntityTypeStore();
 
@@ -90,7 +88,6 @@
 
   watchEffect(() => {
     if (nullableItem.value) {
-      loadedExternalCode.value = nullableItem.value.externalCode;
       item.value = {
         ...nullableItem.value,
         tagIds: nullableItem.value.tags.map(l => l.id) ?? [],
@@ -104,20 +101,7 @@
 
   const saving = ref(false);
 
-  // Saves run one after another: each computes its payload (and the external
-  // code it compares with the saved one) only when the previous save is done.
-  let saveQueue: Promise<unknown> = Promise.resolve();
-  function queueSave<T>(run: () => Promise<T>): Promise<T> {
-    const next = saveQueue.then(run, run);
-    saveQueue = next.catch(() => undefined);
-    return next;
-  }
-
-  function saveItem(redirect: boolean) {
-    return queueSave(() => saveItemNow(redirect));
-  }
-
-  async function saveItemNow(redirect: boolean) {
+  async function saveItem(redirect: boolean) {
     if (!location.value?.id && !parent.value?.id) {
       toast.error(t("items.toast.failed_save_no_location"));
       return;
@@ -145,11 +129,8 @@
     console.log((item.value.purchasePrice ??= 0));
     console.log((item.value.soldPrice ??= 0));
 
-    // The code this request sends: edits made while it runs stay unsaved.
-    const submittedCode = item.value.externalCode;
     const payload: EntityUpdate = {
       ...item.value,
-      externalCode: externalCodeChange(submittedCode, loadedExternalCode.value),
       // A selected parent item is the entity's real parent; otherwise the
       // item hangs directly off the chosen location.
       parentId: parent.value?.id || location.value?.id || null,
@@ -167,15 +148,14 @@
       entityTypeId: item.value.entityType!.id,
     };
 
-    const { error, status } = await api.items.update(itemId.value, payload);
+    const { error } = await api.items.update(itemId.value, payload);
 
     saving.value = false;
 
     if (error) {
-      toast.error(status === 409 ? t("external_code.toast.conflict") : t("items.toast.failed_save"));
+      toast.error(t("items.toast.failed_save"));
       return;
     }
-    loadedExternalCode.value = submittedCode;
 
     toast.success(t("items.toast.item_saved"));
     if (isConvertingToLocation) {
@@ -648,21 +628,14 @@
     locationExplicit.value = !!location.value?.id;
   }
 
-  function syncChildEntityLocations() {
-    return queueSave(() => syncChildEntityLocationsNow());
-  }
-
-  async function syncChildEntityLocationsNow() {
+  async function syncChildEntityLocations() {
     if (!location.value?.id && !parent.value?.id) {
       toast.error(t("items.toast.failed_save_no_location"));
       return;
     }
 
-    // The code this request sends: edits made while it runs stay unsaved.
-    const submittedCode = item.value.externalCode;
     const payload: EntityUpdate = {
       ...item.value,
-      externalCode: externalCodeChange(submittedCode, loadedExternalCode.value),
       parentId: parent.value?.id || location.value?.id || null,
       locationId: parent.value?.id && locationExplicit.value ? location.value?.id || null : null,
       tagIds: item.value.tagIds,
@@ -670,13 +643,12 @@
       syncChildEntityLocations: item.value.syncChildEntityLocations,
     };
 
-    const { error, status } = await api.items.update(itemId.value, payload);
+    const { error } = await api.items.update(itemId.value, payload);
 
     if (error) {
-      toast.error(status === 409 ? t("external_code.toast.conflict") : t("items.toast.failed_save"));
+      toast.error(t("items.toast.failed_save"));
       return;
     }
-    loadedExternalCode.value = submittedCode;
 
     if (!item.value.syncChildEntityLocations) {
       toast.success(t("items.toast.child_items_location_no_longer_synced"));
@@ -855,7 +827,7 @@
               </div>
             </div>
             <div v-if="externalCodesEnabled" class="border-b px-4 pb-4 pt-2 sm:px-6">
-              <ExternalCodeField v-model="item.externalCode" :entity-id="item.id" inline />
+              <ExternalCodeField v-model="item.externalCode" />
             </div>
           </div>
         </BaseCard>

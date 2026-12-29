@@ -195,7 +195,7 @@
         "
         :max-length="1000"
       />
-      <ExternalCodeField v-if="externalCodesEnabled" v-model="form.externalCode" :suggestion="productBarcode" />
+      <FormTextField v-if="externalCodesEnabled" v-model="form.externalCode" :label="$t('items.external_code')" />
       <TagSelector v-model="form.tags" :tags="tags ?? []" />
       <PhotoUploader
         :label="
@@ -280,8 +280,6 @@
   } from "~/components/Form/photo-uploader";
   import { useEntityTypeStore } from "~~/stores/entityTypes";
   import EntitySelector from "~/components/Entity/Selector.vue";
-  import ExternalCodeField from "~/components/ExternalCode/Field.vue";
-  import { normalizeExternalCode, useExternalCodes } from "~/composables/use-external-codes";
 
   const { t } = useI18n();
   const { activeDialog, openDialog, closeDialog, registerOpenDialogCallback } = useDialog();
@@ -296,9 +294,7 @@
   const entityTypeStore = useEntityTypeStore();
 
   const api = useUserApi();
-  const { enabled: externalCodesEnabled } = useExternalCodes();
-  /** Barcode of an imported product, offered as external code with one click. */
-  const productBarcode = ref("");
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const locationsStore = useLocationStore();
   const locations = computed(() => locationsStore.allLocations);
@@ -441,8 +437,6 @@
     manufacturer: "",
     modelNumber: "",
     fields: [] as EntityFieldData[],
-    // Pre-existing QR code / barcode / asset tag; only sent when the
-    // collection has external codes enabled.
     externalCode: "",
     tags: [] as string[],
     photos: [] as CreatePhoto[],
@@ -658,6 +652,10 @@
       form.fields = [];
       form.manufacturer = "";
       form.modelNumber = "";
+      form.externalCode = "";
+      if (externalCodesEnabled.value && params.baseType === "item") {
+        form.externalCode = params.externalCode ?? params.product?.barcode ?? "";
+      }
       if (importedProduct) {
         form.name = "";
         form.description = "";
@@ -726,14 +724,6 @@
         selectedEntityType.value = entityTypes.value.find(t => t.isLocation) || null;
       }
 
-      // Opened from the scanner with an unknown code.
-      if (params.externalCode) {
-        form.externalCode = params.externalCode;
-      }
-
-      // Opened from the product import: offer its barcode as external code.
-      productBarcode.value = params.baseType === "item" && params.product ? (params.barcode ?? "") : "";
-
       const locId = locationId.value ? locationId.value : parentItemLocationId;
 
       if (locId) {
@@ -791,11 +781,7 @@
     const locationOverride =
       form.parentId && chosenLocationId !== inheritedLocation.value?.locationId ? chosenLocationId : null;
 
-    let error, data, status;
-
-    // Omitted (not "") when the feature is off, so nothing changes for
-    // collections that don't use it.
-    const externalCode = externalCodesEnabled.value ? normalizeExternalCode(form.externalCode) || null : undefined;
+    let error, data;
 
     // If the selected entity type is a location, use the location creation endpoint
     if (isLocation) {
@@ -806,11 +792,10 @@
         entityTypeId: selectedEntityType.value?.id || "",
         quantity: 1,
         tagIds: form.tags,
-        externalCode,
+        externalCode: form.externalCode,
       });
       error = result.error;
       data = result.data;
-      status = result.status;
     } else if (templateData.value) {
       // If a template is selected, use the template creation endpoint
       const templateRequest = {
@@ -822,15 +807,14 @@
         parentId: parentId as string,
         locationId: locationOverride,
         tagIds: form.tags,
+        externalCode: form.externalCode,
         quantity: form.quantity,
         entityTypeId: selectedEntityType.value?.id || "",
-        externalCode,
       };
 
       const result = await api.templates.createItem(templateData.value.id, templateRequest);
       error = result.error;
       data = result.data;
-      status = result.status;
     } else {
       const out: EntityCreate = {
         parentId,
@@ -842,22 +826,17 @@
         modelNumber: form.modelNumber,
         fields: form.fields,
         tagIds: form.tags,
+        externalCode: form.externalCode,
         entityTypeId: selectedEntityType.value?.id || "",
-        externalCode,
       };
 
       const result = await api.items.create(out);
       error = result.error;
       data = result.data;
-      status = result.status;
     }
 
     if (error) {
       loading.value = false;
-      if (status === 409) {
-        toast.error(t("external_code.toast.conflict"));
-        return;
-      }
       toast.error(
         t("components.entity.create_modal.toast.create_failed", {
           type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
@@ -908,7 +887,6 @@
     form.modelNumber = "";
     form.fields = [];
     form.externalCode = "";
-    productBarcode.value = "";
     form.photos = [];
     form.tags = [];
     resetTemplateSelection();

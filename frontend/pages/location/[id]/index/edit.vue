@@ -44,9 +44,7 @@
   const route = useRoute();
   const api = useUserApi();
   const preferences = useViewPreferences();
-  const { enabled: externalCodesEnabled } = useExternalCodes();
-  // The code as loaded; saves only send externalCode when it was changed.
-  const loadedExternalCode = ref<string | null | undefined>(undefined);
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const entityTypeStore = useEntityTypeStore();
 
@@ -78,7 +76,6 @@
 
   watchEffect(() => {
     if (nullableItem.value) {
-      loadedExternalCode.value = nullableItem.value.externalCode;
       item.value = {
         ...nullableItem.value,
         tagIds: nullableItem.value.tags?.map(l => l.id) ?? [],
@@ -93,29 +90,13 @@
   const saving = ref(false);
   const parent = ref<any>({});
 
-  // Saves run one after another: each computes its payload (and the external
-  // code it compares with the saved one) only when the previous save is done.
-  let saveQueue: Promise<unknown> = Promise.resolve();
-  function queueSave<T>(run: () => Promise<T>): Promise<T> {
-    const next = saveQueue.then(run, run);
-    saveQueue = next.catch(() => undefined);
-    return next;
-  }
-
-  function saveLocation(redirect: boolean) {
-    return queueSave(() => saveLocationNow(redirect));
-  }
-
-  async function saveLocationNow(redirect: boolean) {
+  async function saveLocation(redirect: boolean) {
     saving.value = true;
 
     const isConvertingToItem = !item.value.entityType?.isLocation;
 
-    // The code this request sends: edits made while it runs stay unsaved.
-    const submittedCode = item.value.externalCode;
     const payload: EntityUpdate = {
       ...item.value,
-      externalCode: externalCodeChange(submittedCode, loadedExternalCode.value),
       parentId: parent.value?.id || null,
       tagIds: item.value.tagIds,
       assetId: item.value.assetId,
@@ -126,16 +107,15 @@
       entityTypeId: item.value.entityType!.id,
     };
 
-    const { error, status } = await api.items.update(locationId.value, payload);
+    const { error } = await api.items.update(locationId.value, payload);
 
     saving.value = false;
 
     if (error) {
-      toast.error(status === 409 ? t("external_code.toast.conflict") : t("locations.toast.failed_update_location"));
+      toast.error(t("locations.toast.failed_update_location"));
       return;
     }
 
-    loadedExternalCode.value = submittedCode;
     toast.success(t("locations.toast.location_updated"));
     if (isConvertingToItem) {
       navigateTo("/item/" + locationId.value);
@@ -480,7 +460,7 @@
               </div>
             </div>
             <div v-if="externalCodesEnabled" class="border-b px-4 pb-4 pt-2 sm:px-6">
-              <ExternalCodeField v-model="item.externalCode" :entity-id="item.id" inline />
+              <ExternalCodeField v-model="item.externalCode" />
             </div>
           </div>
         </BaseCard>
