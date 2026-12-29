@@ -77,3 +77,17 @@ func TestExternalCode_RejectsHomeboxLinks(t *testing.T) {
 		assert.Equal(t, isLink, err != nil, code)
 	}
 }
+
+func TestExternalCode_ExactMatchComesFirstInSearch(t *testing.T) {
+	for name, code := range map[string]string{"a tool with pin-1 in the name": "", "b other": "pin-10", "z exact": "pin-1"} {
+		_, err := createWithCode(t, tGroup.ID, name, code, false)
+		require.NoError(t, err)
+	}
+
+	for _, direction := range []string{"asc", "desc"} {
+		found, err := tRepos.Entities.QueryByGroup(context.Background(), tGroup.ID, EntityQuery{Search: "pin-1", OrderDirection: direction, Page: 1, PageSize: 2})
+		require.NoError(t, err)
+		assert.Equal(t, 3, found.Total)
+		assert.Equal(t, "z exact", found.Items[0].Name)
+	}
+}

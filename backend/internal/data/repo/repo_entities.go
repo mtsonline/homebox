@@ -1000,6 +1000,14 @@ func (r *EntityRepository) QueryByGroup(ctx context.Context, gid uuid.UUID, q En
 	countSpan.SetAttributes(attribute.Int("query.total.count", count))
 	countSpan.End()
 
+	if code := strings.TrimSpace(q.Search); code != "" {
+		qb = qb.Order(func(s *sql.Selector) {
+			s.OrderExpr(sql.ExprFunc(func(b *sql.Builder) {
+				b.WriteString("CASE WHEN ").Ident(s.C(entity.FieldExternalCode)).WriteString(" = ").Arg(code).WriteString(" THEN 0 ELSE 1 END")
+			}))
+		})
+	}
+
 	var orderBy string
 	qb, orderBy = applyEntityOrder(qb, gid, q)
 
