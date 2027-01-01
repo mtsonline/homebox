@@ -86,6 +86,20 @@ func (_u *GroupUpdate) SetNillableExternalCodesEnabled(v *bool) *GroupUpdate {
 	return _u
 }
 
+// SetExternalCodesUniqueDefault sets the "external_codes_unique_default" field.
+func (_u *GroupUpdate) SetExternalCodesUniqueDefault(v bool) *GroupUpdate {
+	_u.mutation.SetExternalCodesUniqueDefault(v)
+	return _u
+}
+
+// SetNillableExternalCodesUniqueDefault sets the "external_codes_unique_default" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableExternalCodesUniqueDefault(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetExternalCodesUniqueDefault(*v)
+	}
+	return _u
+}
+
 // AddUserIDs adds the "users" edge to the User entity by IDs.
 func (_u *GroupUpdate) AddUserIDs(ids ...uuid.UUID) *GroupUpdate {
 	_u.mutation.AddUserIDs(ids...)
@@ -484,6 +498,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ExternalCodesEnabled(); ok {
 		_spec.SetField(group.FieldExternalCodesEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ExternalCodesUniqueDefault(); ok {
+		_spec.SetField(group.FieldExternalCodesUniqueDefault, field.TypeBool, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -970,6 +987,20 @@ func (_u *GroupUpdateOne) SetNillableExternalCodesEnabled(v *bool) *GroupUpdateO
 	return _u
 }
 
+// SetExternalCodesUniqueDefault sets the "external_codes_unique_default" field.
+func (_u *GroupUpdateOne) SetExternalCodesUniqueDefault(v bool) *GroupUpdateOne {
+	_u.mutation.SetExternalCodesUniqueDefault(v)
+	return _u
+}
+
+// SetNillableExternalCodesUniqueDefault sets the "external_codes_unique_default" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableExternalCodesUniqueDefault(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetExternalCodesUniqueDefault(*v)
+	}
+	return _u
+}
+
 // AddUserIDs adds the "users" edge to the User entity by IDs.
 func (_u *GroupUpdateOne) AddUserIDs(ids ...uuid.UUID) *GroupUpdateOne {
 	_u.mutation.AddUserIDs(ids...)
@@ -1398,6 +1429,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.ExternalCodesEnabled(); ok {
 		_spec.SetField(group.FieldExternalCodesEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ExternalCodesUniqueDefault(); ok {
+		_spec.SetField(group.FieldExternalCodesUniqueDefault, field.TypeBool, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -39,3 +39,21 @@ func TestCsvImport_FailureNamesTheLineAndLeavesNoItem(t *testing.T) {
 	require.Len(t, items.Items, 1)
 	require.Equal(t, "Drill", items.Items[0].Name)
 }
+
+func TestCsvImport_UniqueDefaultRefusesADuplicateLine(t *testing.T) {
+	ctx := context.Background()
+	group, err := tRepos.Groups.GroupCreate(ctx, "external-code-csv-unique", uuid.Nil)
+	require.NoError(t, err)
+	enabled, unique := true, true
+	_, err = tRepos.Groups.GroupUpdate(ctx, group.ID, repo.GroupUpdate{Name: group.Name, Currency: "USD", ExternalCodesEnabled: &enabled, ExternalCodesUniqueDefault: &unique})
+	require.NoError(t, err)
+
+	csv := "HB.location,HB.name,HB.external_code\nShelf,Drill,TAG-1\nShelf,Saw,TAG-1\n"
+	_, err = tSvc.Entities.CsvImport(ctx, group.ID, strings.NewReader(csv))
+	require.EqualError(t, err, `stopped at line 3, everything before it was imported: "Drill" already has this external code`)
+
+	items, err := tRepos.Entities.QueryByGroup(ctx, group.ID, repo.EntityQuery{Page: -1, PageSize: -1})
+	require.NoError(t, err)
+	require.Len(t, items.Items, 1)
+	require.True(t, items.Items[0].ExternalCodeUnique)
+}

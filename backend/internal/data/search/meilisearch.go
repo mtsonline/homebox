@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/meilisearch/meilisearch-go"
 	"github.com/rs/zerolog/log"
+	"github.com/samber/lo"
 	"github.com/sysadminsmedia/homebox/backend/internal/core/services/reporting/eventbus"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entity"
@@ -187,6 +188,14 @@ func NewMeilisearchEngine(cfg config.MeilisearchConf, db *ent.Client, bus *event
 	return e, nil
 }
 
+var (
+	meiliSearchable = []string{
+		"name", "description", "serial_number", "model_number",
+		"manufacturer", "notes", "purchase_from", "external_code", "tags", "fields.value",
+	}
+	meiliSearchableWithoutExternalCode = lo.Without(meiliSearchable, "external_code")
+)
+
 // Predicate implements Engine.
 func (e *MeilisearchEngine) Predicate(ctx context.Context, gid uuid.UUID, query string) (predicate.Entity, error) {
 	query = strings.TrimSpace(query)
@@ -194,10 +203,15 @@ func (e *MeilisearchEngine) Predicate(ctx context.Context, gid uuid.UUID, query 
 		return nil, nil
 	}
 
+	var searchOn []string
+	if externalCodesExcluded(ctx) {
+		searchOn = meiliSearchableWithoutExternalCode
+	}
 	resp, err := e.index.SearchWithContext(ctx, query, &meilisearch.SearchRequest{
 		// uuid.String() emits only [0-9a-f-], so inlining it in the filter
 		// expression is safe
 		Filter:               fmt.Sprintf("group_id = %q", gid.String()),
+		AttributesToSearchOn: searchOn,
 		Limit:                e.maxHits,
 		AttributesToRetrieve: []string{"id"},
 		// require every term to match, mirroring the database engine's
@@ -358,10 +372,7 @@ func (e *MeilisearchEngine) ensureIndex(ctx context.Context, uid string) error {
 	}
 
 	task, err = e.index.UpdateSettingsWithContext(ctx, &meilisearch.Settings{
-		SearchableAttributes: []string{
-			"name", "description", "serial_number", "model_number",
-			"manufacturer", "notes", "purchase_from", "external_code", "tags", "fields.value",
-		},
+		SearchableAttributes: meiliSearchable,
 		// group_id scopes every query; tags and the per-field facets under
 		// field_facets.* are faceted for the tag/field filter UI. Marking the
 		// field_facets parent filterable makes every nested field_facets.<name>

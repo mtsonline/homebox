@@ -30,6 +30,7 @@
   const name = ref("");
   const currencyCode = ref("USD");
   const externalCodesEnabled = ref(false);
+  const externalCodesUniqueDefault = ref(false);
   const currencyExample = ref("$1,000.00");
 
   const loadSettings = async () => {
@@ -63,6 +64,7 @@
       name.value = res.data.name;
       currencyCode.value = res.data.currency;
       externalCodesEnabled.value = res.data.externalCodesEnabled;
+      externalCodesUniqueDefault.value = res.data.externalCodesUniqueDefault;
     } catch (e) {
       const msg = (e as Error).message ?? String(e);
       error.value = msg;
@@ -105,6 +107,7 @@
           name: name.value,
           currency: currencyCode.value,
           externalCodesEnabled: externalCodesEnabled.value,
+          externalCodesUniqueDefault: externalCodesUniqueDefault.value,
         },
         selectedCollection.value.id
       );
@@ -163,6 +166,10 @@
         <div class="flex items-center gap-3">
           <Switch id="external-codes" v-model="externalCodesEnabled" :disabled="saving" />
           <Label for="external-codes">{{ $t("collection.external_codes") }}</Label>
+        </div>
+        <div v-if="externalCodesEnabled" class="mt-3 flex items-center gap-3">
+          <Switch id="external-codes-unique" v-model="externalCodesUniqueDefault" :disabled="saving" />
+          <Label for="external-codes-unique">{{ $t("collection.external_codes_unique_default") }}</Label>
         </div>
 
         <div class="mt-4">

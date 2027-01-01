@@ -107,12 +107,12 @@
       entityTypeId: item.value.entityType!.id,
     };
 
-    const { error } = await api.items.update(locationId.value, payload);
+    const { error, data } = await api.items.update(locationId.value, payload);
 
     saving.value = false;
 
     if (error) {
-      toast.error(t("locations.toast.failed_update_location"));
+      toast.error(withExternalCodeReason(t("locations.toast.failed_update_location"), data));
       return;
     }
 
@@ -460,7 +460,7 @@
               </div>
             </div>
             <div v-if="externalCodesEnabled" class="border-b px-4 pb-4 pt-2 sm:px-6">
-              <ExternalCodeField v-model="item.externalCode" />
+              <ExternalCodeField v-model="item.externalCode" v-model:unique="item.externalCodeUnique" />
             </div>
           </div>
         </BaseCard>

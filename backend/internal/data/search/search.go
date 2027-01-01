@@ -116,3 +116,16 @@ func NewEngine(cfg config.SearchConf, db *ent.Client, bus *eventbus.EventBus) (E
 		return nil, fmt.Errorf("unsupported search driver: %q (supported: %s, %s)", cfg.Driver, DriverDatabase, DriverMeilisearch)
 	}
 }
+
+type withoutExternalCodesKey struct{}
+
+// WithoutExternalCodes marks a search in a collection with external codes
+// turned off: the codes don't match, so search behaves as without the feature.
+func WithoutExternalCodes(ctx context.Context) context.Context {
+	return context.WithValue(ctx, withoutExternalCodesKey{}, true)
+}
+
+func externalCodesExcluded(ctx context.Context) bool {
+	v, _ := ctx.Value(withoutExternalCodesKey{}).(bool)
+	return v
+}

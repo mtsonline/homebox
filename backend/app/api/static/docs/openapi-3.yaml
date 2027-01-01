@@ -2823,6 +2823,10 @@ components:
         external_code:
           description: ExternalCode holds the value of the "external_code" field.
           type: string
+        external_code_unique:
+          description: ExternalCodeUnique holds the value of the "external_code_unique"
+            field.
+          type: boolean
         id:
           description: ID of the ent.
           type: string
@@ -3279,6 +3283,10 @@ components:
         external_codes_enabled:
           description: ExternalCodesEnabled holds the value of the
             "external_codes_enabled" field.
+          type: boolean
+        external_codes_unique_default:
+          description: ExternalCodesUniqueDefault holds the value of the
+            "external_codes_unique_default" field.
           type: boolean
         id:
           description: ID of the ent.
@@ -4062,6 +4070,10 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         fields:
           type: array
           items:
@@ -4162,6 +4174,8 @@ components:
           nullable: true
         externalCode:
           type: string
+        externalCodeUnique:
+          type: boolean
         fields:
           type: array
           items:
@@ -4264,6 +4278,10 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         id:
           type: string
         locationId:
@@ -4320,6 +4338,8 @@ components:
           nullable: true
         externalCode:
           type: string
+        externalCodeUnique:
+          type: boolean
         id:
           type: string
         imageId:
@@ -4646,6 +4666,10 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         fields:
           type: array
           items:
@@ -4813,6 +4837,8 @@ components:
           type: string
         externalCodesEnabled:
           type: boolean
+        externalCodesUniqueDefault:
+          type: boolean
         id:
           type: string
         name:
@@ -4851,6 +4877,10 @@ components:
         currency:
           type: string
         externalCodesEnabled:
+          type: boolean
+          x-omitempty: true
+          nullable: true
+        externalCodesUniqueDefault:
           type: boolean
           x-omitempty: true
           nullable: true
@@ -5540,6 +5570,10 @@ components:
           type: string
         externalCode:
           type: string
+          x-omitempty: true
+          nullable: true
+        externalCodeUnique:
+          type: boolean
           x-omitempty: true
           nullable: true
         fields:

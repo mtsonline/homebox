@@ -195,7 +195,12 @@
         "
         :max-length="1000"
       />
-      <ExternalCodeField v-if="externalCodesEnabled" v-model="form.externalCode" :return-to="DialogID.CreateEntity" />
+      <ExternalCodeField
+        v-if="externalCodesEnabled"
+        v-model="form.externalCode"
+        v-model:unique="form.externalCodeUnique"
+        :return-to="DialogID.CreateEntity"
+      />
       <TagSelector v-model="form.tags" :tags="tags ?? []" />
       <PhotoUploader
         :label="
@@ -296,6 +301,7 @@
 
   const api = useUserApi();
   const externalCodesEnabled = useExternalCodesEnabled();
+  const externalCodesUniqueDefault = useExternalCodesUniqueDefault();
 
   const locationsStore = useLocationStore();
   const locations = computed(() => locationsStore.allLocations);
@@ -439,6 +445,7 @@
     modelNumber: "",
     fields: [] as EntityFieldData[],
     externalCode: "",
+    externalCodeUnique: false,
     tags: [] as string[],
     photos: [] as CreatePhoto[],
   });
@@ -658,8 +665,12 @@
       form.manufacturer = "";
       form.modelNumber = "";
       form.externalCode = "";
-      if (externalCodesEnabled.value && params.baseType === "item") {
-        form.externalCode = params.externalCode ?? params.product?.barcode ?? "";
+      form.externalCodeUnique = externalCodesUniqueDefault.value;
+      if (externalCodesEnabled.value) {
+        const barcode = params.baseType === "item" ? params.product?.barcode : undefined;
+        form.externalCode = params.externalCode ?? barcode ?? "";
+        // A product barcode is on every copy of the product.
+        if (!params.externalCode && barcode) form.externalCodeUnique = false;
       }
       if (importedProduct) {
         form.name = "";
@@ -805,6 +816,7 @@
         quantity: 1,
         tagIds: form.tags,
         externalCode: form.externalCode,
+        externalCodeUnique: form.externalCodeUnique,
       });
       error = result.error;
       data = result.data;
@@ -820,6 +832,7 @@
         locationId: locationOverride,
         tagIds: form.tags,
         externalCode: form.externalCode,
+        externalCodeUnique: form.externalCodeUnique,
         quantity: form.quantity,
         entityTypeId: selectedEntityType.value?.id || "",
       };
@@ -839,6 +852,7 @@
         fields: form.fields,
         tagIds: form.tags,
         externalCode: form.externalCode,
+        externalCodeUnique: form.externalCodeUnique,
         entityTypeId: selectedEntityType.value?.id || "",
       };
 
@@ -850,9 +864,12 @@
     if (error) {
       loading.value = false;
       toast.error(
-        t("components.entity.create_modal.toast.create_failed", {
-          type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
-        })
+        withExternalCodeReason(
+          t("components.entity.create_modal.toast.create_failed", {
+            type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
+          }),
+          data
+        )
       );
       return;
     }

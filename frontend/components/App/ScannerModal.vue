@@ -51,7 +51,12 @@
             <p>
               {{ t("scanner.unknown_code") }} <code class="break-all">{{ code }}</code>
             </p>
-            <Button size="sm" @click="createWithCode">{{ t("scanner.create_with_code") }}</Button>
+            <div class="flex flex-wrap gap-2">
+              <Button size="sm" @click="createWithCode('item')">{{ t("scanner.create_item") }}</Button>
+              <Button size="sm" variant="outline" @click="createWithCode('location')">
+                {{ t("scanner.create_location") }}
+              </Button>
+            </div>
             <ItemSelector
               v-model="target"
               v-model:search="search.query.value"
@@ -217,8 +222,8 @@
     search.entityTypeIds.value = entityTypes.allTypes.map(type => type.id);
   };
 
-  const createWithCode = () => {
-    openDialog(DialogID.CreateEntity, { params: { baseType: "item", externalCode: code.value } });
+  const createWithCode = (baseType: "item" | "location") => {
+    openDialog(DialogID.CreateEntity, { params: { baseType, externalCode: code.value } });
   };
 
   const assignCode = async () => {
@@ -231,10 +236,12 @@
       if (isCanceled) return;
     }
     assigning.value = true;
-    const { error } = await api.items.patch(entity.id, { id: entity.id, externalCode }).catch(error => ({ error }));
+    const { error, data } = await api.items
+      .patch(entity.id, { id: entity.id, externalCode })
+      .catch(error => ({ error, data: null }));
     assigning.value = false;
     if (error) {
-      toast.error(t("items.toast.failed_save"));
+      toast.error(withExternalCodeReason(t("items.toast.failed_save"), data));
       return;
     }
     toast.success(t("items.toast.item_saved"));

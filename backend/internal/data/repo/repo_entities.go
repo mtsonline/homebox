@@ -109,7 +109,8 @@ type (
 		ModelNumber  string `json:"modelNumber"  validate:"max=255" extensions:"x-nullable,x-omitempty"`
 		Manufacturer string `json:"manufacturer" validate:"max=255" extensions:"x-nullable,x-omitempty"`
 
-		ExternalCode string `json:"externalCode" extensions:"x-nullable,x-omitempty"`
+		ExternalCode       string `json:"externalCode"                 extensions:"x-nullable,x-omitempty"`
+		ExternalCodeUnique *bool  `json:"externalCodeUnique,omitempty" extensions:"x-nullable,x-omitempty"`
 
 		// Edges
 		TagIDs []uuid.UUID       `json:"tagIds"`
@@ -135,7 +136,8 @@ type (
 		// Extras
 		Notes string `json:"notes"`
 
-		ExternalCode *string `json:"externalCode,omitempty" extensions:"x-nullable,x-omitempty"`
+		ExternalCode       *string `json:"externalCode,omitempty"       extensions:"x-nullable,x-omitempty"`
+		ExternalCodeUnique *bool   `json:"externalCodeUnique,omitempty" extensions:"x-nullable,x-omitempty"`
 		// Edges
 		TagIDs        []uuid.UUID       `json:"tagIds"`
 		Fields        []EntityFieldData `json:"fields"        validate:"dive"`
@@ -166,7 +168,8 @@ type (
 		EntityTypeID uuid.UUID   `json:"entityTypeId"       extensions:"x-nullable,x-omitempty"`
 		TagIDs       []uuid.UUID `json:"tagIds"             extensions:"x-nullable,x-omitempty"`
 
-		ExternalCode *string `json:"externalCode,omitempty" extensions:"x-nullable,x-omitempty"`
+		ExternalCode       *string `json:"externalCode,omitempty"       extensions:"x-nullable,x-omitempty"`
+		ExternalCodeUnique *bool   `json:"externalCodeUnique,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 
 	EntitySummary struct {
@@ -181,7 +184,8 @@ type (
 		CreatedAt   time.Time `json:"createdAt"`
 		UpdatedAt   time.Time `json:"updatedAt"`
 
-		ExternalCode string `json:"externalCode"`
+		ExternalCode       string `json:"externalCode"`
+		ExternalCodeUnique bool   `json:"externalCodeUnique"`
 
 		PurchasePrice float64 `json:"purchasePrice"`
 
@@ -295,17 +299,19 @@ func mapEntitySummary(e *ent.Entity) EntitySummary {
 	}
 
 	return EntitySummary{
-		ID:            e.ID,
-		AssetID:       AssetID(e.AssetID),
-		Name:          e.Name,
-		Description:   e.Description,
-		ImportRef:     e.ImportRef,
-		Quantity:      e.Quantity,
-		CreatedAt:     e.CreatedAt,
-		UpdatedAt:     e.UpdatedAt,
-		Archived:      e.Archived,
-		ExternalCode:  e.ExternalCode,
-		PurchasePrice: e.PurchasePrice,
+		ID:           e.ID,
+		AssetID:      AssetID(e.AssetID),
+		Name:         e.Name,
+		Description:  e.Description,
+		ImportRef:    e.ImportRef,
+		Quantity:     e.Quantity,
+		CreatedAt:    e.CreatedAt,
+		UpdatedAt:    e.UpdatedAt,
+		Archived:     e.Archived,
+		ExternalCode: e.ExternalCode,
+
+		ExternalCodeUnique: e.ExternalCodeUnique,
+		PurchasePrice:      e.PurchasePrice,
 
 		// Edges
 		Parent:     parent,
@@ -874,6 +880,21 @@ func applyEntityOrder(qb *ent.EntityQuery, gid uuid.UUID, q EntityQuery) (*ent.E
 }
 
 // QueryByGroup returns a list of entities that belong to a specific group based on the provided query.
+// searchPredicate returns the search's predicate, and whether the group has
+// external codes on. With them off, search behaves as without them.
+func (r *EntityRepository) searchPredicate(ctx context.Context, gid uuid.UUID, query string) (predicate.Entity, bool, error) {
+	enabled, err := r.db.Group.Query().Where(group.ID(gid)).Select(group.FieldExternalCodesEnabled).Bool(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, false, err
+	}
+	searchCtx := ctx
+	if !enabled {
+		searchCtx = search.WithoutExternalCodes(ctx)
+	}
+	pred, err := r.search.Predicate(searchCtx, gid, query)
+	return pred, enabled, err
+}
+
 func (r *EntityRepository) QueryByGroup(ctx context.Context, gid uuid.UUID, q EntityQuery) (PaginationResult[EntitySummary], error) {
 	ctx, span := entityTracer().Start(ctx, "repo.EntityRepository.QueryByGroup",
 		trace.WithAttributes(entityQuerySpanAttrs(gid, q)...))
@@ -917,12 +938,14 @@ func (r *EntityRepository) QueryByGroup(ctx context.Context, gid uuid.UUID, q En
 		qb = qb.Where(entity.Archived(false))
 	}
 
+	externalCodes := false
 	if q.Search != "" {
-		searchPred, err := r.search.Predicate(ctx, gid, q.Search)
+		searchPred, codes, err := r.searchPredicate(ctx, gid, q.Search)
 		if err != nil {
 			recordSpanError(span, err)
 			return PaginationResult[EntitySummary]{}, err
 		}
+		externalCodes = codes
 		if searchPred != nil {
 			qb = qb.Where(searchPred)
 		}
@@ -1000,7 +1023,7 @@ func (r *EntityRepository) QueryByGroup(ctx context.Context, gid uuid.UUID, q En
 	countSpan.SetAttributes(attribute.Int("query.total.count", count))
 	countSpan.End()
 
-	if code := strings.TrimSpace(q.Search); code != "" {
+	if code := strings.TrimSpace(q.Search); code != "" && externalCodes {
 		qb = qb.Order(func(s *sql.Selector) {
 			s.OrderExpr(sql.ExprFunc(func(b *sql.Builder) {
 				b.WriteString("CASE WHEN ").Ident(s.C(entity.FieldExternalCode)).WriteString(" = ").Arg(code).WriteString(" THEN 0 ELSE 1 END")
@@ -1201,9 +1224,13 @@ func (r *EntityRepository) QueryByExternalCode(ctx context.Context, gid uuid.UUI
 		return []EntitySummary{}, nil
 	}
 
+	// With external codes off, no code matches (as in the search).
 	entities, err := mapEntitiesSummaryErr(
 		r.db.Entity.Query().
-			Where(entity.HasGroupWith(group.ID(gid)), entity.ExternalCode(code)).
+			Where(
+				entity.HasGroupWith(group.ID(gid), group.ExternalCodesEnabled(true)),
+				entity.ExternalCode(code),
+			).
 			Order(ent.Asc(entity.FieldName)).
 			WithEntityType().
 			All(ctx),
@@ -1429,6 +1456,13 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 		}
 	}()
 
+	externalCode := strings.TrimSpace(data.ExternalCode)
+	externalCodeUnique, err := claimExternalCode(ctx, tx, gid, uuid.Nil, externalCode, data.ExternalCodeUnique)
+	if err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
+
 	q := tx.Entity.Create().
 		SetImportRef(data.ImportRef).
 		SetName(data.Name).
@@ -1436,7 +1470,8 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 		SetDescription(data.Description).
 		SetModelNumber(data.ModelNumber).
 		SetManufacturer(data.Manufacturer).
-		SetExternalCode(strings.TrimSpace(data.ExternalCode)).
+		SetExternalCode(externalCode).
+		SetExternalCodeUnique(externalCodeUnique).
 		SetGroupID(gid).
 		SetAssetID(int64(data.AssetID))
 
@@ -1498,20 +1533,21 @@ func (r *EntityRepository) Create(ctx context.Context, gid uuid.UUID, data Entit
 
 // EntityCreateFromTemplate contains all data needed to create an entity from a template.
 type EntityCreateFromTemplate struct {
-	Name             string
-	Description      string
-	Manufacturer     string
-	ModelNumber      string
-	ExternalCode     string
-	WarrantyDetails  string
-	TagIDs           []uuid.UUID
-	Fields           []EntityFieldData
-	Quantity         float64
-	ParentID         uuid.UUID
-	LocationID       uuid.UUID
-	EntityTypeID     uuid.UUID
-	Insured          bool
-	LifetimeWarranty bool
+	Name               string
+	Description        string
+	Manufacturer       string
+	ModelNumber        string
+	ExternalCode       string
+	ExternalCodeUnique *bool
+	WarrantyDetails    string
+	TagIDs             []uuid.UUID
+	Fields             []EntityFieldData
+	Quantity           float64
+	ParentID           uuid.UUID
+	LocationID         uuid.UUID
+	EntityTypeID       uuid.UUID
+	Insured            bool
+	LifetimeWarranty   bool
 }
 
 // CreateFromTemplate creates an entity with all template data in a single transaction.
@@ -1580,6 +1616,13 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 		}
 	}()
 
+	externalCode := strings.TrimSpace(data.ExternalCode)
+	externalCodeUnique, err := claimExternalCode(ctx, tx, gid, uuid.Nil, externalCode, data.ExternalCodeUnique)
+	if err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
+	}
+
 	// Get next asset ID within transaction
 	nextAssetID, err := r.GetHighestAssetIDTx(ctx, tx, gid)
 	if err != nil {
@@ -1604,7 +1647,8 @@ func (r *EntityRepository) CreateFromTemplate(ctx context.Context, gid uuid.UUID
 		SetInsured(data.Insured).
 		SetManufacturer(data.Manufacturer).
 		SetModelNumber(data.ModelNumber).
-		SetExternalCode(strings.TrimSpace(data.ExternalCode)).
+		SetExternalCode(externalCode).
+		SetExternalCodeUnique(externalCodeUnique).
 		SetLifetimeWarranty(data.LifetimeWarranty).
 		SetWarrantyDetails(data.WarrantyDetails)
 
@@ -2022,8 +2066,11 @@ func (r *EntityRepository) UpdateByGroup(ctx context.Context, gid uuid.UUID, dat
 	} else {
 		q.SetSoldDate(t)
 	}
-	if data.ExternalCode != nil {
-		q.SetExternalCode(strings.TrimSpace(*data.ExternalCode))
+	if err := updateExternalCode(ctx, tx, gid, data.ID, data.ExternalCode, data.ExternalCodeUnique, func(code string, unique bool) {
+		q.SetExternalCode(code).SetExternalCodeUnique(unique)
+	}); err != nil {
+		recordSpanError(span, err)
+		return EntityOut{}, err
 	}
 	if t := data.WarrantyExpires.Time(); t.IsZero() {
 		q.ClearWarrantyExpires()
@@ -2381,8 +2428,11 @@ func (r *EntityRepository) Patch(ctx context.Context, gid, id uuid.UUID, data En
 		q.SetEntityTypeID(data.EntityTypeID)
 	}
 
-	if data.ExternalCode != nil {
-		q.SetExternalCode(strings.TrimSpace(*data.ExternalCode))
+	if err := updateExternalCode(ctx, tx, gid, id, data.ExternalCode, data.ExternalCodeUnique, func(code string, unique bool) {
+		q.SetExternalCode(code).SetExternalCodeUnique(unique)
+	}); err != nil {
+		recordSpanError(span, err)
+		return err
 	}
 
 	_, execSpan := entityTracer().Start(ctx, "repo.EntityRepository.Patch.exec")

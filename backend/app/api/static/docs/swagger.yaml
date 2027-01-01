@@ -208,6 +208,10 @@ definitions:
       external_code:
         description: ExternalCode holds the value of the "external_code" field.
         type: string
+      external_code_unique:
+        description: ExternalCodeUnique holds the value of the "external_code_unique"
+          field.
+        type: boolean
       id:
         description: ID of the ent.
         type: string
@@ -657,6 +661,10 @@ definitions:
           The values are being populated by the GroupQuery when eager-loading is set.
       external_codes_enabled:
         description: ExternalCodesEnabled holds the value of the "external_codes_enabled"
+          field.
+        type: boolean
+      external_codes_unique_default:
+        description: ExternalCodesUniqueDefault holds the value of the "external_codes_unique_default"
           field.
         type: boolean
       id:
@@ -1430,6 +1438,10 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -1532,6 +1544,8 @@ definitions:
         x-omitempty: true
       externalCode:
         type: string
+      externalCodeUnique:
+        type: boolean
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -1631,6 +1645,10 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       id:
         type: string
       locationId:
@@ -1687,6 +1705,8 @@ definitions:
         x-omitempty: true
       externalCode:
         type: string
+      externalCodeUnique:
+        type: boolean
       id:
         type: string
       imageId:
@@ -2008,6 +2028,10 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -2174,6 +2198,8 @@ definitions:
         type: string
       externalCodesEnabled:
         type: boolean
+      externalCodesUniqueDefault:
+        type: boolean
       id:
         type: string
       name:
@@ -2212,6 +2238,10 @@ definitions:
       currency:
         type: string
       externalCodesEnabled:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
+      externalCodesUniqueDefault:
         type: boolean
         x-nullable: true
         x-omitempty: true
@@ -2897,6 +2927,10 @@ definitions:
         type: string
       externalCode:
         type: string
+        x-nullable: true
+        x-omitempty: true
+      externalCodeUnique:
+        type: boolean
         x-nullable: true
         x-omitempty: true
       fields:

@@ -2638,6 +2638,7 @@ type EntityMutation struct {
 	model_number                *string
 	manufacturer                *string
 	external_code               *string
+	external_code_unique        *bool
 	lifetime_warranty           *bool
 	warranty_expires            *time.Time
 	warranty_details            *string
@@ -3456,6 +3457,42 @@ func (m *EntityMutation) ExternalCodeCleared() bool {
 func (m *EntityMutation) ResetExternalCode() {
 	m.external_code = nil
 	delete(m.clearedFields, entity.FieldExternalCode)
+}
+
+// SetExternalCodeUnique sets the "external_code_unique" field.
+func (m *EntityMutation) SetExternalCodeUnique(b bool) {
+	m.external_code_unique = &b
+}
+
+// ExternalCodeUnique returns the value of the "external_code_unique" field in the mutation.
+func (m *EntityMutation) ExternalCodeUnique() (r bool, exists bool) {
+	v := m.external_code_unique
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalCodeUnique returns the old "external_code_unique" field's value of the Entity entity.
+// If the Entity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EntityMutation) OldExternalCodeUnique(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalCodeUnique is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalCodeUnique requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalCodeUnique: %w", err)
+	}
+	return oldValue.ExternalCodeUnique, nil
+}
+
+// ResetExternalCodeUnique resets all changes to the "external_code_unique" field.
+func (m *EntityMutation) ResetExternalCodeUnique() {
+	m.external_code_unique = nil
 }
 
 // SetLifetimeWarranty sets the "lifetime_warranty" field.
@@ -4499,7 +4536,7 @@ func (m *EntityMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EntityMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 27)
 	if m.created_at != nil {
 		fields = append(fields, entity.FieldCreatedAt)
 	}
@@ -4544,6 +4581,9 @@ func (m *EntityMutation) Fields() []string {
 	}
 	if m.external_code != nil {
 		fields = append(fields, entity.FieldExternalCode)
+	}
+	if m.external_code_unique != nil {
+		fields = append(fields, entity.FieldExternalCodeUnique)
 	}
 	if m.lifetime_warranty != nil {
 		fields = append(fields, entity.FieldLifetimeWarranty)
@@ -4616,6 +4656,8 @@ func (m *EntityMutation) Field(name string) (ent.Value, bool) {
 		return m.Manufacturer()
 	case entity.FieldExternalCode:
 		return m.ExternalCode()
+	case entity.FieldExternalCodeUnique:
+		return m.ExternalCodeUnique()
 	case entity.FieldLifetimeWarranty:
 		return m.LifetimeWarranty()
 	case entity.FieldWarrantyExpires:
@@ -4677,6 +4719,8 @@ func (m *EntityMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldManufacturer(ctx)
 	case entity.FieldExternalCode:
 		return m.OldExternalCode(ctx)
+	case entity.FieldExternalCodeUnique:
+		return m.OldExternalCodeUnique(ctx)
 	case entity.FieldLifetimeWarranty:
 		return m.OldLifetimeWarranty(ctx)
 	case entity.FieldWarrantyExpires:
@@ -4812,6 +4856,13 @@ func (m *EntityMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetExternalCode(v)
+		return nil
+	case entity.FieldExternalCodeUnique:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalCodeUnique(v)
 		return nil
 	case entity.FieldLifetimeWarranty:
 		v, ok := value.(bool)
@@ -5121,6 +5172,9 @@ func (m *EntityMutation) ResetField(name string) error {
 		return nil
 	case entity.FieldExternalCode:
 		m.ResetExternalCode()
+		return nil
+	case entity.FieldExternalCodeUnique:
+		m.ResetExternalCodeUnique()
 		return nil
 	case entity.FieldLifetimeWarranty:
 		m.ResetLifetimeWarranty()
@@ -11392,45 +11446,46 @@ func (m *FederatedTokenMutation) ResetEdge(name string) error {
 // GroupMutation represents an operation that mutates the Group nodes in the graph.
 type GroupMutation struct {
 	config
-	op                       Op
-	typ                      string
-	id                       *uuid.UUID
-	created_at               *time.Time
-	updated_at               *time.Time
-	name                     *string
-	currency                 *string
-	external_codes_enabled   *bool
-	clearedFields            map[string]struct{}
-	users                    map[uuid.UUID]struct{}
-	removedusers             map[uuid.UUID]struct{}
-	clearedusers             bool
-	entity_types             map[uuid.UUID]struct{}
-	removedentity_types      map[uuid.UUID]struct{}
-	clearedentity_types      bool
-	entities                 map[uuid.UUID]struct{}
-	removedentities          map[uuid.UUID]struct{}
-	clearedentities          bool
-	tags                     map[uuid.UUID]struct{}
-	removedtags              map[uuid.UUID]struct{}
-	clearedtags              bool
-	invitation_tokens        map[uuid.UUID]struct{}
-	removedinvitation_tokens map[uuid.UUID]struct{}
-	clearedinvitation_tokens bool
-	notifiers                map[uuid.UUID]struct{}
-	removednotifiers         map[uuid.UUID]struct{}
-	clearednotifiers         bool
-	entity_templates         map[uuid.UUID]struct{}
-	removedentity_templates  map[uuid.UUID]struct{}
-	clearedentity_templates  bool
-	exports                  map[uuid.UUID]struct{}
-	removedexports           map[uuid.UUID]struct{}
-	clearedexports           bool
-	label_templates          map[uuid.UUID]struct{}
-	removedlabel_templates   map[uuid.UUID]struct{}
-	clearedlabel_templates   bool
-	done                     bool
-	oldValue                 func(context.Context) (*Group, error)
-	predicates               []predicate.Group
+	op                            Op
+	typ                           string
+	id                            *uuid.UUID
+	created_at                    *time.Time
+	updated_at                    *time.Time
+	name                          *string
+	currency                      *string
+	external_codes_enabled        *bool
+	external_codes_unique_default *bool
+	clearedFields                 map[string]struct{}
+	users                         map[uuid.UUID]struct{}
+	removedusers                  map[uuid.UUID]struct{}
+	clearedusers                  bool
+	entity_types                  map[uuid.UUID]struct{}
+	removedentity_types           map[uuid.UUID]struct{}
+	clearedentity_types           bool
+	entities                      map[uuid.UUID]struct{}
+	removedentities               map[uuid.UUID]struct{}
+	clearedentities               bool
+	tags                          map[uuid.UUID]struct{}
+	removedtags                   map[uuid.UUID]struct{}
+	clearedtags                   bool
+	invitation_tokens             map[uuid.UUID]struct{}
+	removedinvitation_tokens      map[uuid.UUID]struct{}
+	clearedinvitation_tokens      bool
+	notifiers                     map[uuid.UUID]struct{}
+	removednotifiers              map[uuid.UUID]struct{}
+	clearednotifiers              bool
+	entity_templates              map[uuid.UUID]struct{}
+	removedentity_templates       map[uuid.UUID]struct{}
+	clearedentity_templates       bool
+	exports                       map[uuid.UUID]struct{}
+	removedexports                map[uuid.UUID]struct{}
+	clearedexports                bool
+	label_templates               map[uuid.UUID]struct{}
+	removedlabel_templates        map[uuid.UUID]struct{}
+	clearedlabel_templates        bool
+	done                          bool
+	oldValue                      func(context.Context) (*Group, error)
+	predicates                    []predicate.Group
 }
 
 var _ ent.Mutation = (*GroupMutation)(nil)
@@ -11715,6 +11770,42 @@ func (m *GroupMutation) OldExternalCodesEnabled(ctx context.Context) (v bool, er
 // ResetExternalCodesEnabled resets all changes to the "external_codes_enabled" field.
 func (m *GroupMutation) ResetExternalCodesEnabled() {
 	m.external_codes_enabled = nil
+}
+
+// SetExternalCodesUniqueDefault sets the "external_codes_unique_default" field.
+func (m *GroupMutation) SetExternalCodesUniqueDefault(b bool) {
+	m.external_codes_unique_default = &b
+}
+
+// ExternalCodesUniqueDefault returns the value of the "external_codes_unique_default" field in the mutation.
+func (m *GroupMutation) ExternalCodesUniqueDefault() (r bool, exists bool) {
+	v := m.external_codes_unique_default
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalCodesUniqueDefault returns the old "external_codes_unique_default" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldExternalCodesUniqueDefault(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalCodesUniqueDefault is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalCodesUniqueDefault requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalCodesUniqueDefault: %w", err)
+	}
+	return oldValue.ExternalCodesUniqueDefault, nil
+}
+
+// ResetExternalCodesUniqueDefault resets all changes to the "external_codes_unique_default" field.
+func (m *GroupMutation) ResetExternalCodesUniqueDefault() {
+	m.external_codes_unique_default = nil
 }
 
 // AddUserIDs adds the "users" edge to the User entity by ids.
@@ -12237,7 +12328,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -12252,6 +12343,9 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.external_codes_enabled != nil {
 		fields = append(fields, group.FieldExternalCodesEnabled)
+	}
+	if m.external_codes_unique_default != nil {
+		fields = append(fields, group.FieldExternalCodesUniqueDefault)
 	}
 	return fields
 }
@@ -12271,6 +12365,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.Currency()
 	case group.FieldExternalCodesEnabled:
 		return m.ExternalCodesEnabled()
+	case group.FieldExternalCodesUniqueDefault:
+		return m.ExternalCodesUniqueDefault()
 	}
 	return nil, false
 }
@@ -12290,6 +12386,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldCurrency(ctx)
 	case group.FieldExternalCodesEnabled:
 		return m.OldExternalCodesEnabled(ctx)
+	case group.FieldExternalCodesUniqueDefault:
+		return m.OldExternalCodesUniqueDefault(ctx)
 	}
 	return nil, fmt.Errorf("unknown Group field %s", name)
 }
@@ -12333,6 +12431,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetExternalCodesEnabled(v)
+		return nil
+	case group.FieldExternalCodesUniqueDefault:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalCodesUniqueDefault(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Group field %s", name)
@@ -12397,6 +12502,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldExternalCodesEnabled:
 		m.ResetExternalCodesEnabled()
+		return nil
+	case group.FieldExternalCodesUniqueDefault:
+		m.ResetExternalCodesUniqueDefault()
 		return nil
 	}
 	return fmt.Errorf("unknown Group field %s", name)

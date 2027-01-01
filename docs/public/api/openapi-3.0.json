@@ -4621,6 +4621,10 @@
                         "description": "ExternalCode holds the value of the \"external_code\" field.",
                         "type": "string"
                     },
+                    "external_code_unique": {
+                        "description": "ExternalCodeUnique holds the value of the \"external_code_unique\" field.",
+                        "type": "boolean"
+                    },
                     "id": {
                         "description": "ID of the ent.",
                         "type": "string"
@@ -5266,6 +5270,10 @@
                     },
                     "external_codes_enabled": {
                         "description": "ExternalCodesEnabled holds the value of the \"external_codes_enabled\" field.",
+                        "type": "boolean"
+                    },
+                    "external_codes_unique_default": {
+                        "description": "ExternalCodesUniqueDefault holds the value of the \"external_codes_unique_default\" field.",
                         "type": "boolean"
                     },
                     "id": {
@@ -6369,6 +6377,11 @@
                         "x-omitempty": true,
                         "nullable": true
                     },
+                    "externalCodeUnique": {
+                        "type": "boolean",
+                        "x-omitempty": true,
+                        "nullable": true
+                    },
                     "fields": {
                         "type": "array",
                         "items": {
@@ -6507,6 +6520,9 @@
                     "externalCode": {
                         "type": "string"
                     },
+                    "externalCodeUnique": {
+                        "type": "boolean"
+                    },
                     "fields": {
                         "type": "array",
                         "items": {
@@ -6643,6 +6659,11 @@
                         "x-omitempty": true,
                         "nullable": true
                     },
+                    "externalCodeUnique": {
+                        "type": "boolean",
+                        "x-omitempty": true,
+                        "nullable": true
+                    },
                     "id": {
                         "type": "string"
                     },
@@ -6723,6 +6744,9 @@
                     },
                     "externalCode": {
                         "type": "string"
+                    },
+                    "externalCodeUnique": {
+                        "type": "boolean"
                     },
                     "id": {
                         "type": "string"
@@ -7178,6 +7202,11 @@
                         "x-omitempty": true,
                         "nullable": true
                     },
+                    "externalCodeUnique": {
+                        "type": "boolean",
+                        "x-omitempty": true,
+                        "nullable": true
+                    },
                     "fields": {
                         "type": "array",
                         "items": {
@@ -7399,6 +7428,9 @@
                     "externalCodesEnabled": {
                         "type": "boolean"
                     },
+                    "externalCodesUniqueDefault": {
+                        "type": "boolean"
+                    },
                     "id": {
                         "type": "string"
                     },
@@ -7457,6 +7489,11 @@
                         "type": "string"
                     },
                     "externalCodesEnabled": {
+                        "type": "boolean",
+                        "x-omitempty": true,
+                        "nullable": true
+                    },
+                    "externalCodesUniqueDefault": {
                         "type": "boolean",
                         "x-omitempty": true,
                         "nullable": true
@@ -8464,6 +8501,11 @@
                     },
                     "externalCode": {
                         "type": "string",
+                        "x-omitempty": true,
+                        "nullable": true
+                    },
+                    "externalCodeUnique": {
+                        "type": "boolean",
                         "x-omitempty": true,
                         "nullable": true
                     },

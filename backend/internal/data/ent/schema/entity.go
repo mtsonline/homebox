@@ -1,7 +1,9 @@
 package schema
 
 import (
+	"net/url"
 	"regexp"
+	"strings"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
@@ -13,10 +15,31 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
 
-var homeboxLink = regexp.MustCompile(`^[^?#]*/((item|location|tag|label|template)/[0-9a-fA-F-]{36}|(a|assets)/[\d-]+)(/[a-z-]+)?/?([?#]|$)`)
+// homeboxPath matches the path of a Homebox page the scanner opens: an item,
+// location, tag or template page, or an asset ID link.
+var homeboxPath = regexp.MustCompile(`/((item|location|tag|label|template)/[0-9a-fA-F-]{36}|(a|assets)/[\d-]+)(/[a-z-]+)?/?$`)
+
+// IsHomeboxLink reports whether the scanner would open code as a Homebox page
+// (see parseScanResult in the frontend): an http(s) URL, or host/path without
+// a scheme, whose path is a Homebox page. Such a code can't be found by
+// scanning, so it can't be an external code.
+func IsHomeboxLink(code string) bool {
+	code = strings.TrimSpace(code)
+	if !strings.Contains(code, "://") {
+		if strings.HasPrefix(code, "/") || !strings.Contains(code, "/") {
+			return false
+		}
+		code = "https://" + code
+	}
+	u, err := url.Parse(code)
+	if err != nil || u.Host == "" || (!strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {
+		return false
+	}
+	return homeboxPath.MatchString(u.EscapedPath())
+}
 
 func rejectHomeboxLink(code string) error {
-	if homeboxLink.MatchString(code) {
+	if IsHomeboxLink(code) {
 		return validate.NewFieldErrors(validate.NewFieldError("externalCode", "Homebox links cannot be used as external codes"))
 	}
 	return nil
@@ -83,6 +106,9 @@ func (Entity) Fields() []ent.Field {
 		field.String("external_code").
 			Optional().
 			Validate(rejectHomeboxLink),
+		// A unique code belongs to this entity only; other codes can be shared.
+		field.Bool("external_code_unique").
+			Default(false),
 
 		// ------------------------------------
 		// Item Warranty
