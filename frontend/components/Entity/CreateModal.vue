@@ -916,6 +916,7 @@
     form.modelNumber = "";
     form.fields = [];
     form.externalCode = "";
+    form.externalCodeUnique = externalCodesUniqueDefault.value;
     form.photos = [];
     form.tags = [];
     resetTemplateSelection();

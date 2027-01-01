@@ -179,7 +179,7 @@ func nameFailedLine(line *int, err *error) {
 		*err = errors.New(fields[0].Error)
 	}
 	if *err != nil && *line > 0 {
-		*err = fmt.Errorf("stopped at line %d, everything before it was imported: %w", *line, *err)
+		*err = fmt.Errorf("stopped at line %d (lines before it may already be imported, without their parent links): %w", *line, *err)
 	}
 }
 
