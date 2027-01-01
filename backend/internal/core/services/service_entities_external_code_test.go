@@ -32,7 +32,7 @@ func TestCsvImport_FailureNamesTheLineAndLeavesNoItem(t *testing.T) {
 
 	csv := "HB.location,HB.name,HB.external_code\nShelf,Drill,ABC-1\nShelf,Saw,https://homebox.local/a/000-001\nShelf,Lamp,ABC-3\n"
 	_, err = tSvc.Entities.CsvImport(ctx, group.ID, strings.NewReader(csv))
-	require.EqualError(t, err, "stopped at line 3, everything before it was imported: Homebox links cannot be used as external codes")
+	require.EqualError(t, err, "stopped at line 3 (lines before it may already be imported, without their parent links): Homebox links cannot be used as external codes")
 
 	items, err := tRepos.Entities.QueryByGroup(ctx, group.ID, repo.EntityQuery{Page: -1, PageSize: -1})
 	require.NoError(t, err)
@@ -50,7 +50,7 @@ func TestCsvImport_UniqueDefaultRefusesADuplicateLine(t *testing.T) {
 
 	csv := "HB.location,HB.name,HB.external_code\nShelf,Drill,TAG-1\nShelf,Saw,TAG-1\n"
 	_, err = tSvc.Entities.CsvImport(ctx, group.ID, strings.NewReader(csv))
-	require.EqualError(t, err, `stopped at line 3, everything before it was imported: "Drill" already has this external code`)
+	require.EqualError(t, err, `stopped at line 3 (lines before it may already be imported, without their parent links): "Drill" already has this external code`)
 
 	items, err := tRepos.Entities.QueryByGroup(ctx, group.ID, repo.EntityQuery{Page: -1, PageSize: -1})
 	require.NoError(t, err)

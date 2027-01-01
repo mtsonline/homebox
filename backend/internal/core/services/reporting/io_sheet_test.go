@@ -290,3 +290,17 @@ func Test_determineSeparator(t *testing.T) {
 		})
 	}
 }
+
+// A location row imports as an item, so a location's external code stays out
+// of the sheet; an item's code is exported.
+func TestIOSheet_ReadItems_ExternalCodeOnlyForItems(t *testing.T) {
+	items := []repo.EntityOut{
+		{EntitySummary: repo.EntitySummary{Name: "Drill", ExternalCode: "TAG-1", EntityType: &repo.EntityTypeSummary{}}},
+		{EntitySummary: repo.EntitySummary{Name: "Shelf", ExternalCode: "TAG-2", EntityType: &repo.EntityTypeSummary{IsLocation: true}}},
+	}
+	sheet := &IOSheet{}
+	require.NoError(t, sheet.ReadItems(t.Context(), items, uuid.Nil, nil, "https://homebox.example"))
+	require.Len(t, sheet.Rows, 2)
+	assert.Equal(t, "TAG-1", sheet.Rows[0].ExternalCode)
+	assert.Empty(t, sheet.Rows[1].ExternalCode)
+}
