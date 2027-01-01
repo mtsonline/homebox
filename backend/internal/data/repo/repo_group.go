@@ -39,6 +39,7 @@ func NewGroupRepository(db *ent.Client, attachments *AttachmentRepo) *GroupRepos
 
 			ExternalCodesEnabled:       g.ExternalCodesEnabled,
 			ExternalCodesUniqueDefault: g.ExternalCodesUniqueDefault,
+			InventoryEnabled:           g.InventoryEnabled,
 		}
 	}
 
@@ -69,6 +70,7 @@ type (
 
 		ExternalCodesEnabled       bool `json:"externalCodesEnabled"`
 		ExternalCodesUniqueDefault bool `json:"externalCodesUniqueDefault"`
+		InventoryEnabled           bool `json:"inventoryEnabled"`
 	}
 
 	GroupUpdate struct {
@@ -77,6 +79,7 @@ type (
 
 		ExternalCodesEnabled       *bool `json:"externalCodesEnabled,omitempty"       extensions:"x-nullable,x-omitempty"`
 		ExternalCodesUniqueDefault *bool `json:"externalCodesUniqueDefault,omitempty" extensions:"x-nullable,x-omitempty"`
+		InventoryEnabled           *bool `json:"inventoryEnabled,omitempty"           extensions:"x-nullable,x-omitempty"`
 	}
 
 	GroupInvitationCreate struct {
@@ -327,6 +330,7 @@ func (r *GroupRepository) GroupUpdate(ctx context.Context, id uuid.UUID, data Gr
 		SetCurrency(strings.ToLower(data.Currency)).
 		SetNillableExternalCodesEnabled(data.ExternalCodesEnabled).
 		SetNillableExternalCodesUniqueDefault(data.ExternalCodesUniqueDefault).
+		SetNillableInventoryEnabled(data.InventoryEnabled).
 		Save(ctx)
 
 	return r.groupMapper.MapErr(entity, err)

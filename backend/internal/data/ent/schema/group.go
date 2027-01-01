@@ -34,6 +34,10 @@ func (Group) Fields() []ent.Field {
 		// New external codes are unique unless the person unticks it.
 		field.Bool("external_codes_unique_default").
 			Default(false),
+		// inventory_enabled turns the inventory (stocktake) on for this group.
+		// Off by default.
+		field.Bool("inventory_enabled").
+			Default(false),
 	}
 }
 

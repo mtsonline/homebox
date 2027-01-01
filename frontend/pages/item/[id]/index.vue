@@ -49,6 +49,7 @@
   import ItemViewSelectable from "~/components/Item/View/Selectable.vue";
   import { getContrastTextColor } from "~/lib/utils";
   import { getIconComponent } from "~/lib/icons";
+  import InventoryHistoryCard from "~/components/Inventory/HistoryCard.vue";
 
   const { t } = useI18n();
 
@@ -64,6 +65,7 @@
   const itemId = computed<string>(() => route.params.id as string);
   const preferences = useViewPreferences();
   const externalCodesEnabled = useExternalCodesEnabled();
+  const { enabled: inventoryEnabled } = useInventory();
 
   const temporaryDuplicateSettings = ref<DuplicateSettings>({
     copyMaintenance: preferences.value.duplicateSettings.copyMaintenance,
@@ -944,6 +946,8 @@
             <template #title> {{ $t("items.sold_details") }} </template>
             <DetailsSection :details="soldDetails" />
           </BaseCard>
+
+          <InventoryHistoryCard v-if="inventoryEnabled" :entity="item" @updated="refresh()" />
         </template>
       </div>
     </section>

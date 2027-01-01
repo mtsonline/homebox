@@ -18,9 +18,11 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entityfield"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytype"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/maintenanceentry"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/predicate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/tag"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/user"
 )
 
 // EntityQuery is the builder for querying Entity entities.
@@ -40,6 +42,8 @@ type EntityQuery struct {
 	withFields             *EntityFieldQuery
 	withMaintenanceEntries *MaintenanceEntryQuery
 	withAttachments        *AttachmentQuery
+	withInventoryEvents    *InventoryEventQuery
+	withLastInventoriedBy  *UserQuery
 	withFKs                bool
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -297,6 +301,50 @@ func (_q *EntityQuery) QueryAttachments() *AttachmentQuery {
 	return query
 }
 
+// QueryInventoryEvents chains the current query on the "inventory_events" edge.
+func (_q *EntityQuery) QueryInventoryEvents() *InventoryEventQuery {
+	query := (&InventoryEventClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, selector),
+			sqlgraph.To(inventoryevent.Table, inventoryevent.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, entity.InventoryEventsTable, entity.InventoryEventsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryLastInventoriedBy chains the current query on the "last_inventoried_by" edge.
+func (_q *EntityQuery) QueryLastInventoriedBy() *UserQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(entity.Table, entity.FieldID, selector),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, entity.LastInventoriedByTable, entity.LastInventoriedByColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first Entity entity from the query.
 // Returns a *NotFoundError when no Entity was found.
 func (_q *EntityQuery) First(ctx context.Context) (*Entity, error) {
@@ -499,6 +547,8 @@ func (_q *EntityQuery) Clone() *EntityQuery {
 		withFields:             _q.withFields.Clone(),
 		withMaintenanceEntries: _q.withMaintenanceEntries.Clone(),
 		withAttachments:        _q.withAttachments.Clone(),
+		withInventoryEvents:    _q.withInventoryEvents.Clone(),
+		withLastInventoriedBy:  _q.withLastInventoriedBy.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -615,6 +665,28 @@ func (_q *EntityQuery) WithAttachments(opts ...func(*AttachmentQuery)) *EntityQu
 	return _q
 }
 
+// WithInventoryEvents tells the query-builder to eager-load the nodes that are connected to
+// the "inventory_events" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EntityQuery) WithInventoryEvents(opts ...func(*InventoryEventQuery)) *EntityQuery {
+	query := (&InventoryEventClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withInventoryEvents = query
+	return _q
+}
+
+// WithLastInventoriedBy tells the query-builder to eager-load the nodes that are connected to
+// the "last_inventoried_by" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EntityQuery) WithLastInventoriedBy(opts ...func(*UserQuery)) *EntityQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withLastInventoriedBy = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -694,7 +766,7 @@ func (_q *EntityQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Entit
 		nodes       = []*Entity{}
 		withFKs     = _q.withFKs
 		_spec       = _q.querySpec()
-		loadedTypes = [10]bool{
+		loadedTypes = [12]bool{
 			_q.withGroup != nil,
 			_q.withParent != nil,
 			_q.withChildren != nil,
@@ -705,6 +777,8 @@ func (_q *EntityQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Entit
 			_q.withFields != nil,
 			_q.withMaintenanceEntries != nil,
 			_q.withAttachments != nil,
+			_q.withInventoryEvents != nil,
+			_q.withLastInventoriedBy != nil,
 		}
 	)
 	if _q.withGroup != nil || _q.withParent != nil || _q.withLocation != nil || _q.withEntityType != nil {
@@ -796,6 +870,19 @@ func (_q *EntityQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Entit
 		if err := _q.loadAttachments(ctx, query, nodes,
 			func(n *Entity) { n.Edges.Attachments = []*Attachment{} },
 			func(n *Entity, e *Attachment) { n.Edges.Attachments = append(n.Edges.Attachments, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withInventoryEvents; query != nil {
+		if err := _q.loadInventoryEvents(ctx, query, nodes,
+			func(n *Entity) { n.Edges.InventoryEvents = []*InventoryEvent{} },
+			func(n *Entity, e *InventoryEvent) { n.Edges.InventoryEvents = append(n.Edges.InventoryEvents, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withLastInventoriedBy; query != nil {
+		if err := _q.loadLastInventoriedBy(ctx, query, nodes, nil,
+			func(n *Entity, e *User) { n.Edges.LastInventoriedBy = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -1145,6 +1232,68 @@ func (_q *EntityQuery) loadAttachments(ctx context.Context, query *AttachmentQue
 	}
 	return nil
 }
+func (_q *EntityQuery) loadInventoryEvents(ctx context.Context, query *InventoryEventQuery, nodes []*Entity, init func(*Entity), assign func(*Entity, *InventoryEvent)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Entity)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(inventoryevent.FieldEntityID)
+	}
+	query.Where(predicate.InventoryEvent(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(entity.InventoryEventsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.EntityID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "entity_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *EntityQuery) loadLastInventoriedBy(ctx context.Context, query *UserQuery, nodes []*Entity, init func(*Entity), assign func(*Entity, *User)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Entity)
+	for i := range nodes {
+		if nodes[i].LastInventoriedByID == nil {
+			continue
+		}
+		fk := *nodes[i].LastInventoriedByID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(user.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "last_inventoried_by_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 
 func (_q *EntityQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -1170,6 +1319,9 @@ func (_q *EntityQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != entity.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withLastInventoriedBy != nil {
+			_spec.Node.AddColumnOnce(entity.FieldLastInventoriedByID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

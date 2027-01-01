@@ -106,6 +106,20 @@ func (_c *GroupCreate) SetNillableExternalCodesUniqueDefault(v *bool) *GroupCrea
 	return _c
 }
 
+// SetInventoryEnabled sets the "inventory_enabled" field.
+func (_c *GroupCreate) SetInventoryEnabled(v bool) *GroupCreate {
+	_c.mutation.SetInventoryEnabled(v)
+	return _c
+}
+
+// SetNillableInventoryEnabled sets the "inventory_enabled" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableInventoryEnabled(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetInventoryEnabled(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *GroupCreate) SetID(v uuid.UUID) *GroupCreate {
 	_c.mutation.SetID(v)
@@ -310,6 +324,10 @@ func (_c *GroupCreate) defaults() {
 		v := group.DefaultExternalCodesUniqueDefault
 		_c.mutation.SetExternalCodesUniqueDefault(v)
 	}
+	if _, ok := _c.mutation.InventoryEnabled(); !ok {
+		v := group.DefaultInventoryEnabled
+		_c.mutation.SetInventoryEnabled(v)
+	}
 	if _, ok := _c.mutation.ID(); !ok {
 		v := group.DefaultID()
 		_c.mutation.SetID(v)
@@ -340,6 +358,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.ExternalCodesUniqueDefault(); !ok {
 		return &ValidationError{Name: "external_codes_unique_default", err: errors.New(`ent: missing required field "Group.external_codes_unique_default"`)}
+	}
+	if _, ok := _c.mutation.InventoryEnabled(); !ok {
+		return &ValidationError{Name: "inventory_enabled", err: errors.New(`ent: missing required field "Group.inventory_enabled"`)}
 	}
 	return nil
 }
@@ -399,6 +420,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ExternalCodesUniqueDefault(); ok {
 		_spec.SetField(group.FieldExternalCodesUniqueDefault, field.TypeBool, value)
 		_node.ExternalCodesUniqueDefault = value
+	}
+	if value, ok := _c.mutation.InventoryEnabled(); ok {
+		_spec.SetField(group.FieldInventoryEnabled, field.TypeBool, value)
+		_node.InventoryEnabled = value
 	}
 	if nodes := _c.mutation.UsersIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{

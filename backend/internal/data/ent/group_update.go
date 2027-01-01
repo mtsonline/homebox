@@ -100,6 +100,20 @@ func (_u *GroupUpdate) SetNillableExternalCodesUniqueDefault(v *bool) *GroupUpda
 	return _u
 }
 
+// SetInventoryEnabled sets the "inventory_enabled" field.
+func (_u *GroupUpdate) SetInventoryEnabled(v bool) *GroupUpdate {
+	_u.mutation.SetInventoryEnabled(v)
+	return _u
+}
+
+// SetNillableInventoryEnabled sets the "inventory_enabled" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableInventoryEnabled(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetInventoryEnabled(*v)
+	}
+	return _u
+}
+
 // AddUserIDs adds the "users" edge to the User entity by IDs.
 func (_u *GroupUpdate) AddUserIDs(ids ...uuid.UUID) *GroupUpdate {
 	_u.mutation.AddUserIDs(ids...)
@@ -501,6 +515,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ExternalCodesUniqueDefault(); ok {
 		_spec.SetField(group.FieldExternalCodesUniqueDefault, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.InventoryEnabled(); ok {
+		_spec.SetField(group.FieldInventoryEnabled, field.TypeBool, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1001,6 +1018,20 @@ func (_u *GroupUpdateOne) SetNillableExternalCodesUniqueDefault(v *bool) *GroupU
 	return _u
 }
 
+// SetInventoryEnabled sets the "inventory_enabled" field.
+func (_u *GroupUpdateOne) SetInventoryEnabled(v bool) *GroupUpdateOne {
+	_u.mutation.SetInventoryEnabled(v)
+	return _u
+}
+
+// SetNillableInventoryEnabled sets the "inventory_enabled" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableInventoryEnabled(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetInventoryEnabled(*v)
+	}
+	return _u
+}
+
 // AddUserIDs adds the "users" edge to the User entity by IDs.
 func (_u *GroupUpdateOne) AddUserIDs(ids ...uuid.UUID) *GroupUpdateOne {
 	_u.mutation.AddUserIDs(ids...)
@@ -1432,6 +1463,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.ExternalCodesUniqueDefault(); ok {
 		_spec.SetField(group.FieldExternalCodesUniqueDefault, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.InventoryEnabled(); ok {
+		_spec.SetField(group.FieldInventoryEnabled, field.TypeBool, value)
 	}
 	if _u.mutation.UsersCleared() {
 		edge := &sqlgraph.EdgeSpec{

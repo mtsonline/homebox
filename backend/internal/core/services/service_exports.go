@@ -27,6 +27,7 @@ import (
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytemplate"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/entitytype"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/group"
+	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/inventoryevent"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/notifier"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/tag"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/repo"
@@ -65,7 +66,7 @@ const attachmentsDir = "attachments/"
 // new FK column to an existing table that points at another exported table.
 //
 // Every foreign-key column on an exported table MUST be listed in exactly one
-// of groupCols, userCols, fkCols or deferCols. The import introspects the
+// of groupCols, userCols, fkCols, deferCols or nullCols. The import introspects the
 // destination schema's FK columns and refuses any row carrying a FK column
 // that is not covered by the spec, so forgetting to add a new FK here fails
 // the import loudly instead of letting an attacker-controlled zip write a raw
@@ -93,6 +94,10 @@ type tableSpec struct {
 	// time this row is inserted (self-references and forward-circular refs).
 	// They are nulled on insert and patched in a second pass.
 	deferCols map[string]string
+	// nullCols are foreign keys to rows that are not part of the archive and
+	// cannot be mapped, such as the member who recorded an inventory check.
+	// They are cleared on import, so no ID from the source server is written.
+	nullCols []string
 	// omitFromExport writes the table as an empty array instead of dumping its
 	// rows. Used for per-user secrets that must not reach other group members
 	// through a group-wide archive. The table stays in the spec so imports of
@@ -120,6 +125,39 @@ type tableSpec struct {
 // We do not currently rewrite UUIDs nested inside JSON columns, so that
 // reference is lost on import. Templates and tags both still come across
 // individually; only the template→tag default association is dropped.
+// knownFKCols is the set of FK columns the spec knows how to handle. Any
+// other FK column found on the destination schema is rejected if a row
+// carries it: without a remap entry its value would be inserted verbatim and
+// could point at another group's row.
+func (spec tableSpec) knownFKCols() map[string]struct{} {
+	out := make(map[string]struct{})
+	for _, c := range spec.groupCols {
+		out[c] = struct{}{}
+	}
+	for _, c := range spec.userCols {
+		out[c] = struct{}{}
+	}
+	for c := range spec.fkCols {
+		out[c] = struct{}{}
+	}
+	for c := range spec.deferCols {
+		out[c] = struct{}{}
+	}
+	for _, c := range spec.nullCols {
+		out[c] = struct{}{}
+	}
+	return out
+}
+
+// clearNullCols sets the spec's nullCols of row to nil.
+func (spec tableSpec) clearNullCols(row map[string]any) {
+	for _, col := range spec.nullCols {
+		if _, ok := row[col]; ok {
+			row[col] = nil
+		}
+	}
+}
+
 var exportTables = []tableSpec{
 	{
 		name:      "entity_types",
@@ -158,6 +196,9 @@ var exportTables = []tableSpec{
 			"entity_children":          entitiesTable,
 			"entity_location_entities": entitiesTable,
 		},
+		// Who did the latest inventory check; users are not exported. The
+		// date and result of the check are kept.
+		nullCols: []string{"last_inventoried_by_id"},
 	},
 	{
 		name:   "entity_fields",
@@ -170,6 +211,14 @@ var exportTables = []tableSpec{
 		scope:  "entity_id IN (SELECT id FROM entities WHERE group_entities = ?)",
 		pkCol:  "id",
 		fkCols: map[string]string{"entity_id": entitiesTable},
+	},
+	{
+		// Inventory history; the recording user is not exported.
+		name:     "inventory_events",
+		scope:    "entity_id IN (SELECT id FROM entities WHERE group_entities = ?)",
+		pkCol:    "id",
+		fkCols:   map[string]string{"entity_id": entitiesTable},
+		nullCols: []string{"user_id"},
 	},
 	{
 		// Two-part scope: the regular attachments owned by an entity in this
@@ -317,6 +366,18 @@ func (s *ExportService) IsGroupReadyForImport(ctx context.Context, gid uuid.UUID
 		return false, nil
 	}
 
+	// Checks recorded on the seeded locations are the members' work: the
+	// restore would delete them.
+	checks, err := s.db.InventoryEvent.Query().Where(
+		inventoryevent.HasEntityWith(entity.HasGroupWith(group.ID(gid))),
+	).Count(ctx)
+	if err != nil {
+		return false, err
+	}
+	if checks > 0 {
+		return false, nil
+	}
+
 	tags, err := s.db.Tag.Query().Where(tag.HasGroupWith(group.ID(gid))).Count(ctx)
 	if err != nil {
 		return false, err
@@ -418,6 +479,11 @@ func (s *ExportService) buildArtifact(ctx context.Context, exportID, gid uuid.UU
 			if err != nil {
 				_ = zw.Close()
 				return "", 0, fmt.Errorf("dump %s: %w", spec.name, err)
+			}
+			// Columns the import clears (such as who recorded a check) don't
+			// go into the archive either.
+			for _, row := range rows {
+				spec.clearNullCols(row)
 			}
 		}
 		counts[spec.name] = len(rows)
@@ -887,6 +953,9 @@ func (s *ExportService) runImport(ctx context.Context, gid, userID, importID uui
 	idMap, err := s.replayImportRows(ctx, tx, zr, gid, userID, mf.GroupID)
 	if err != nil {
 		return err
+	}
+	if err := rebuildLatestInventory(ctx, tx, s.dialect, gid); err != nil {
+		return fmt.Errorf("rebuild inventory state: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -1431,27 +1500,6 @@ func (s *ExportService) replayImportRows(ctx context.Context, tx *sql.Tx, zr *zi
 		return nil, fmt.Errorf("foreign key %q references a %s row that is not part of this export", s, target)
 	}
 
-	// specFKCols is the set of FK columns the spec knows how to remap for
-	// each table. Any other FK column found on the destination schema is
-	// rejected if a row carries it: without a remap entry its value would be
-	// inserted verbatim and could point at another group's row.
-	specFKCols := func(spec tableSpec) map[string]struct{} {
-		out := make(map[string]struct{})
-		for _, c := range spec.groupCols {
-			out[c] = struct{}{}
-		}
-		for _, c := range spec.userCols {
-			out[c] = struct{}{}
-		}
-		for c := range spec.fkCols {
-			out[c] = struct{}{}
-		}
-		for c := range spec.deferCols {
-			out[c] = struct{}{}
-		}
-		return out
-	}
-
 	type deferredUpdate struct {
 		table, col, newID, oldFKValue, targetTable string
 	}
@@ -1479,7 +1527,7 @@ func (s *ExportService) replayImportRows(ctx context.Context, tx *sql.Tx, zr *zi
 		if err != nil {
 			return nil, err
 		}
-		knownFKCols := specFKCols(spec)
+		knownFKCols := spec.knownFKCols()
 		for _, row := range rows {
 			// Must run first: the checks below match columns by exact name.
 			if err := rejectUnknownColumns(row, spec.name, dbCols); err != nil {
@@ -1562,6 +1610,7 @@ func remapImportRow(
 			row[col] = userID.String()
 		}
 	}
+	spec.clearNullCols(row)
 	for col, target := range spec.fkCols {
 		if v, ok := row[col]; ok {
 			newV, err := remapFK(target, v)
@@ -1642,6 +1691,26 @@ func wipeGroup(ctx context.Context, db sqlExecer, dialect string, gid uuid.UUID)
 }
 
 // sortStrings is a tiny inlined sort to keep the file dependency-light.
+// rebuildLatestInventory derives each restored entity's latest-check fields
+// from its restored history. The archive dumps the entities and the history
+// separately, so a check committed in between could otherwise leave an entity
+// "never checked" next to a history entry. Who checked isn't exported, so it
+// stays empty. Checks with the same time are ordered by the status the
+// archive stored on the entity, not by their IDs, which the import replaces
+// with new random ones.
+func rebuildLatestInventory(ctx context.Context, db sqlExecer, dialect string, gid uuid.UUID) error {
+	q := `UPDATE entities SET
+		last_inventoried_at = (SELECT MAX(ie.created_at) FROM inventory_events ie WHERE ie.entity_id = entities.id),
+		inventory_status = (SELECT ie.status FROM inventory_events ie WHERE ie.entity_id = entities.id
+			ORDER BY ie.created_at DESC,
+				CASE WHEN ie.status = entities.inventory_status THEN 0 ELSE 1 END,
+				ie.id DESC LIMIT 1),
+		last_inventoried_by_id = NULL
+	WHERE group_entities = ? AND EXISTS (SELECT 1 FROM inventory_events ie WHERE ie.entity_id = entities.id)`
+	_, err := db.ExecContext(ctx, rebindPlaceholders(q, dialect), gid.String())
+	return err
+}
+
 func sortStrings(s []string) {
 	for i := 1; i < len(s); i++ {
 		for j := i; j > 0 && s[j-1] > s[j]; j-- {

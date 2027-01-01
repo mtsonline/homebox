@@ -31,6 +31,7 @@
   const currencyCode = ref("USD");
   const externalCodesEnabled = ref(false);
   const externalCodesUniqueDefault = ref(false);
+  const inventoryEnabled = ref(false);
   const currencyExample = ref("$1,000.00");
 
   const loadSettings = async () => {
@@ -65,6 +66,7 @@
       currencyCode.value = res.data.currency;
       externalCodesEnabled.value = res.data.externalCodesEnabled;
       externalCodesUniqueDefault.value = res.data.externalCodesUniqueDefault;
+      inventoryEnabled.value = res.data.inventoryEnabled;
     } catch (e) {
       const msg = (e as Error).message ?? String(e);
       error.value = msg;
@@ -108,6 +110,7 @@
           currency: currencyCode.value,
           externalCodesEnabled: externalCodesEnabled.value,
           externalCodesUniqueDefault: externalCodesUniqueDefault.value,
+          inventoryEnabled: inventoryEnabled.value,
         },
         selectedCollection.value.id
       );
@@ -170,6 +173,22 @@
         <div v-if="externalCodesEnabled" class="mt-3 flex items-center gap-3">
           <Switch id="external-codes-unique" v-model="externalCodesUniqueDefault" :disabled="saving" />
           <Label for="external-codes-unique">{{ $t("collection.external_codes_unique_default") }}</Label>
+        </div>
+
+        <div class="flex items-start gap-3">
+          <Switch
+            id="inventory-enabled"
+            v-model="inventoryEnabled"
+            class="mt-0.5"
+            aria-describedby="inventory-enabled-description"
+            :disabled="saving"
+          />
+          <div class="space-y-1">
+            <Label for="inventory-enabled">{{ $t("inventory.settings.label") }}</Label>
+            <p id="inventory-enabled-description" class="text-sm text-muted-foreground">
+              {{ $t("inventory.settings.description") }}
+            </p>
+          </div>
         </div>
 
         <div class="mt-4">

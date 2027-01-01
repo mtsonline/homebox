@@ -30,6 +30,8 @@ type Group struct {
 	ExternalCodesEnabled bool `json:"external_codes_enabled,omitempty"`
 	// ExternalCodesUniqueDefault holds the value of the "external_codes_unique_default" field.
 	ExternalCodesUniqueDefault bool `json:"external_codes_unique_default,omitempty"`
+	// InventoryEnabled holds the value of the "inventory_enabled" field.
+	InventoryEnabled bool `json:"inventory_enabled,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the GroupQuery when eager-loading is set.
 	Edges        GroupEdges `json:"edges"`
@@ -158,7 +160,7 @@ func (*Group) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case group.FieldExternalCodesEnabled, group.FieldExternalCodesUniqueDefault:
+		case group.FieldExternalCodesEnabled, group.FieldExternalCodesUniqueDefault, group.FieldInventoryEnabled:
 			values[i] = new(sql.NullBool)
 		case group.FieldName, group.FieldCurrency:
 			values[i] = new(sql.NullString)
@@ -222,6 +224,12 @@ func (_m *Group) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field external_codes_unique_default", values[i])
 			} else if value.Valid {
 				_m.ExternalCodesUniqueDefault = value.Bool
+			}
+		case group.FieldInventoryEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field inventory_enabled", values[i])
+			} else if value.Valid {
+				_m.InventoryEnabled = value.Bool
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -326,6 +334,9 @@ func (_m *Group) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("external_codes_unique_default=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ExternalCodesUniqueDefault))
+	builder.WriteString(", ")
+	builder.WriteString("inventory_enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.InventoryEnabled))
 	builder.WriteByte(')')
 	return builder.String()
 }

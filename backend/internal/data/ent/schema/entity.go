@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/google/uuid"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/entsql"
@@ -66,6 +67,8 @@ func (Entity) Indexes() []ent.Index {
 		index.Fields("serial_number"),
 		index.Fields("archived"),
 		index.Fields("asset_id"),
+		index.Fields("last_inventoried_at").
+			Edges("group"),
 		// === WHY: Postgres btree rows cap at ~2.7KB and a QR code can hold more, a hash index has no cap
 		index.Fields("external_code").
 			Annotations(entsql.IndexTypes(map[string]string{dialect.Postgres: "HASH"})),
@@ -142,6 +145,20 @@ func (Entity) Fields() []ent.Field {
 		field.String("sold_notes").
 			MaxLen(1000).
 			Optional(),
+
+		// ------------------------------------
+		// Inventory (stocktake). The latest check, denormalized from
+		// InventoryEvent so lists can filter on "due since" cheaply.
+		field.Time("last_inventoried_at").
+			Optional().
+			Nillable(),
+		field.UUID("last_inventoried_by_id", uuid.UUID{}).
+			Optional().
+			Nillable(),
+		field.Enum("inventory_status").
+			Values("found", "missing", "retired").
+			Optional().
+			Nillable(),
 	}
 }
 
@@ -173,5 +190,13 @@ func (Entity) Edges() []ent.Edge {
 		owned("fields", EntityField.Type),
 		owned("maintenance_entries", MaintenanceEntry.Type),
 		owned("attachments", Attachment.Type),
+		owned("inventory_events", InventoryEvent.Type),
+		// Who did the latest inventory check; kept (as NULL) when that user is deleted.
+		edge.To("last_inventoried_by", User.Type).
+			Field("last_inventoried_by_id").
+			Unique().
+			Annotations(entsql.Annotation{
+				OnDelete: entsql.SetNull,
+			}),
 	}
 }

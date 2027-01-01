@@ -36,6 +36,7 @@
   import TagChip from "~/components/Tag/Chip.vue";
   import { getContrastTextColor } from "~/lib/utils";
   import { getIconComponent } from "~/lib/icons";
+  import MdiClipboardCheckOutline from "~icons/mdi/clipboard-check-outline";
 
   definePageMeta({
     middleware: ["auth"],
@@ -49,6 +50,7 @@
   const api = useUserApi();
   const preferences = useViewPreferences();
   const externalCodesEnabled = useExternalCodesEnabled();
+  const { enabled: inventoryEnabled } = useInventory();
 
   const locationId = computed<string>(() => route.params.id as string);
 
@@ -299,6 +301,18 @@
             <div class="ml-auto mt-2 flex flex-wrap items-center justify-between gap-2">
               <LabelTemplatePrintButton :id="location.id" type="location" variant="outline" />
               <PageQRCode />
+              <Button
+                v-if="inventoryEnabled"
+                as-child
+                variant="outline"
+                class="w-9 md:w-auto"
+                :aria-label="$t('inventory.start_here')"
+              >
+                <NuxtLink :to="{ path: '/inventory', query: { prefill: location.id } }">
+                  <MdiClipboardCheckOutline aria-hidden="true" />
+                  <span class="hidden md:inline">{{ $t("inventory.start_here") }}</span>
+                </NuxtLink>
+              </Button>
               <Button class="w-9 md:w-auto" :aria-label="$t('components.location.create_item')" @click="openCreateItem">
                 <MdiPlus name="mdi-plus" />
                 <span class="hidden md:inline">
