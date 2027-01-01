@@ -36,7 +36,7 @@ func claimExternalCode(ctx context.Context, tx *ent.Tx, gid, id uuid.UUID, code 
 		resolved = *unique
 	default:
 		current, err := tx.Entity.Query().
-			Where(entity.ID(id), entity.ExternalCode(code)).
+			Where(entity.ID(id), entity.HasGroupWith(group.ID(gid)), entity.ExternalCode(code)).
 			Select(entity.FieldExternalCodeUnique).
 			Bool(ctx)
 		if err == nil {
@@ -79,6 +79,11 @@ func updateExternalCode(ctx context.Context, tx *ent.Tx, gid, id uuid.UUID, code
 	if code != nil {
 		c = strings.TrimSpace(*code)
 	} else {
+		// Lock first (see claimExternalCode), so a concurrent change of the
+		// code can't be overwritten with the value read here.
+		if err := tx.Group.UpdateOneID(gid).Exec(ctx); err != nil {
+			return err
+		}
 		current, err := tx.Entity.Query().
 			Where(entity.ID(id), entity.HasGroupWith(group.ID(gid))).
 			Select(entity.FieldExternalCode).

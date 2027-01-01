@@ -247,3 +247,23 @@ func TestExternalCode_LookupNamesWhereEachOneIs(t *testing.T) {
 	require.NotNil(t, found[0].Parent)
 	assert.Equal(t, "Shelf", found[0].Parent.Name)
 }
+
+// Another group's entity is never changed (Patch leaves it untouched, as for
+// every other field), and its code doesn't take part in the unique check.
+func TestExternalCode_OtherGroupsEntityIsNotTouched(t *testing.T) {
+	ctx := context.Background()
+	mine := codesGroup(t, false)
+	theirs := codesGroup(t, true)
+	foreign, err := createWithCode(t, theirs, "their drill", "TAG-1", false)
+	require.NoError(t, err)
+	_, err = createWithCode(t, mine, "my drill", "TAG-1", false)
+	require.NoError(t, err)
+
+	code := "TAG-1"
+	for _, patch := range []EntityPatch{{ExternalCode: &code}, {ExternalCodeUnique: lo.ToPtr(false)}} {
+		require.NoError(t, tRepos.Entities.Patch(ctx, mine, foreign.ID, patch))
+	}
+	got, err := tRepos.Entities.GetOne(ctx, foreign.ID)
+	require.NoError(t, err)
+	assert.True(t, got.ExternalCodeUnique)
+}
