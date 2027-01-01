@@ -267,3 +267,17 @@ func TestExternalCode_OtherGroupsEntityIsNotTouched(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, got.ExternalCodeUnique)
 }
+
+// Entities from before the migration have a NULL code.
+func TestExternalCode_UniqueOnlyChangeWithNullCode(t *testing.T) {
+	ctx := context.Background()
+	gid := codesGroup(t, false)
+	e, err := createWithCode(t, gid, "old drill", "", false)
+	require.NoError(t, err)
+	require.NoError(t, tClient.Entity.UpdateOneID(e.ID).ClearExternalCode().Exec(ctx))
+	require.NoError(t, tRepos.Entities.Patch(ctx, gid, e.ID, EntityPatch{ExternalCodeUnique: lo.ToPtr(true)}))
+	got, err := tRepos.Entities.GetOne(ctx, e.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.ExternalCode)
+	assert.False(t, got.ExternalCodeUnique, "no code, never unique")
+}

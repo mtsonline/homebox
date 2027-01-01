@@ -84,17 +84,19 @@ func updateExternalCode(ctx context.Context, tx *ent.Tx, gid, id uuid.UUID, code
 		if err := tx.Group.UpdateOneID(gid).Exec(ctx); err != nil {
 			return err
 		}
+		// Through the entity, so a NULL code (saved before the migration)
+		// reads as no code.
 		current, err := tx.Entity.Query().
 			Where(entity.ID(id), entity.HasGroupWith(group.ID(gid))).
 			Select(entity.FieldExternalCode).
-			String(ctx)
+			Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil // the update that follows reports it
 		}
 		if err != nil {
 			return err
 		}
-		c = current
+		c = current.ExternalCode
 	}
 	u, err := claimExternalCode(ctx, tx, gid, id, c, unique)
 	if err != nil {
