@@ -372,6 +372,8 @@ export interface EntEntityTemplateEdges {
 }
 
 export interface EntEntityType {
+  /** Color holds the value of the "color" field. */
+  color: string;
   /** CreatedAt holds the value of the "created_at" field. */
   created_at: string;
   /** Description holds the value of the "description" field. */
@@ -433,6 +435,64 @@ export interface EntExport {
 export interface EntExportEdges {
   /** Group holds the value of the group edge. */
   group: EntGroup;
+}
+
+export interface EntFederatedCredential {
+  /** Audience holds the value of the "audience" field. */
+  audience: string;
+  /** ClaimConditions holds the value of the "claim_conditions" field. */
+  claim_conditions: Record<string, string>;
+  /** CreatedAt holds the value of the "created_at" field. */
+  created_at: string;
+  /**
+   * Edges holds the relations/edges for other nodes in the graph.
+   * The values are being populated by the FederatedCredentialQuery when eager-loading is set.
+   */
+  edges: EntFederatedCredentialEdges;
+  /** ID of the ent. */
+  id: string;
+  /** Issuer holds the value of the "issuer" field. */
+  issuer: string;
+  /** LastUsedAt holds the value of the "last_used_at" field. */
+  last_used_at: string;
+  /** Name holds the value of the "name" field. */
+  name: string;
+  /** Subject holds the value of the "subject" field. */
+  subject: string;
+  /** UpdatedAt holds the value of the "updated_at" field. */
+  updated_at: string;
+  /** UserID holds the value of the "user_id" field. */
+  user_id: string;
+}
+
+export interface EntFederatedCredentialEdges {
+  /** Tokens holds the value of the tokens edge. */
+  tokens: EntFederatedToken[];
+  /** User holds the value of the user edge. */
+  user: EntUser;
+}
+
+export interface EntFederatedToken {
+  /** CreatedAt holds the value of the "created_at" field. */
+  created_at: string;
+  /** CredentialID holds the value of the "credential_id" field. */
+  credential_id: string;
+  /**
+   * Edges holds the relations/edges for other nodes in the graph.
+   * The values are being populated by the FederatedTokenQuery when eager-loading is set.
+   */
+  edges: EntFederatedTokenEdges;
+  /** ExpiresAt holds the value of the "expires_at" field. */
+  expires_at: string;
+  /** ID of the ent. */
+  id: string;
+  /** UpdatedAt holds the value of the "updated_at" field. */
+  updated_at: string;
+}
+
+export interface EntFederatedTokenEdges {
+  /** Credential holds the value of the credential edge. */
+  credential: EntFederatedCredential;
 }
 
 export interface EntGroup {
@@ -740,6 +800,8 @@ export interface EntUserEdges {
   api_keys: EntAPIKey[];
   /** AuthTokens holds the value of the auth_tokens edge. */
   auth_tokens: EntAuthTokens[];
+  /** FederatedCredentials holds the value of the federated_credentials edge. */
+  federated_credentials: EntFederatedCredential[];
   /** Groups holds the value of the groups edge. */
   groups: EntGroup[];
   /** LabelTemplates holds the value of the label_templates edge. */
@@ -982,7 +1044,6 @@ export interface EntityOut {
   /** Extras */
   notes: string;
   notifyWarrantyExpiration: boolean;
-  /** Edges */
   parent?: EntitySummary | null;
   /** Purchase */
   purchaseDate: Date | string;
@@ -1158,18 +1219,20 @@ export interface EntityTemplateUpdate {
 }
 
 export interface EntityTypeCreate {
+  color?: string | null;
   defaultTemplateId: string;
-  icon: string;
+  icon?: string | null;
   isLocation: boolean;
   name: string;
 }
 
 export interface EntityTypeSummary {
+  color?: string | null;
   createdAt: Date | string;
   defaultTemplate: EntityTemplateSummary;
   defaultTemplateId: string;
   description: string;
-  icon: string;
+  icon?: string | null;
   id: string;
   isLocation: boolean;
   name: string;
@@ -1177,8 +1240,9 @@ export interface EntityTypeSummary {
 }
 
 export interface EntityTypeUpdate {
+  color?: string | null;
   defaultTemplateId: string;
-  icon: string;
+  icon?: string | null;
   id: string;
   isLocation: boolean;
   name: string;
@@ -1257,8 +1321,11 @@ export interface FederatedCredentialCreate {
    * @maxLength 1024
    */
   audience: string;
-  /** Extra claims the token must carry, each compared exactly against its string value. */
-  claimConditions?: Record<string, string>;
+  /**
+   * ClaimConditions are extra claims the token must carry, each compared
+   * exactly against its string value, e.g. {"environment": "production"}.
+   */
+  claimConditions: Record<string, string>;
   /**
    * @minLength 1
    * @maxLength 2048
@@ -1602,6 +1669,8 @@ export interface TotalsByOrganizer {
 
 export interface TreeItem {
   children: TreeItem[];
+  color?: string | null;
+  icon?: string | null;
   id: string;
   name: string;
   type: string;
@@ -1611,6 +1680,7 @@ export interface UserOut {
   defaultGroupId: string;
   email: string;
   groupIds: string[];
+  hasPassword: boolean;
   id: string;
   isSuperuser: boolean;
   name: string;
@@ -1648,18 +1718,18 @@ export interface Latest {
   version: string;
 }
 
-export interface WorkloadIdentityConfigOut {
-  allowedIssuers: string[];
-  enabled: boolean;
-  /** The longest an exchanged token can live. */
-  maxTokenLifetimeSeconds: number;
-}
-
 export interface UserRegistration {
   email: string;
   name: string;
   password: string;
   token: string;
+}
+
+export interface WorkloadIdentityConfigOut {
+  allowedIssuers: string[];
+  enabled: boolean;
+  /** MaxTokenLifetimeSeconds is the longest an exchanged token can live. */
+  maxTokenLifetimeSeconds: number;
 }
 
 export interface APISummary {
@@ -1837,6 +1907,14 @@ export interface LoginForm {
   username: string;
 }
 
+export interface OIDCLinkStartOut {
+  authUrl: string;
+}
+
+export interface OIDCPasswordConfirm {
+  password: string;
+}
+
 export interface OIDCStatus {
   allowLocal: boolean;
   autoRedirect: boolean;
@@ -1860,17 +1938,17 @@ export interface TelemetryStatus {
   enabled: boolean;
 }
 
-export interface TokenResponse {
-  attachmentToken: string;
-  expiresAt: Date | string;
-  token: string;
-}
-
 export interface TokenExchangeResponse {
   access_token: string;
   expires_in: number;
   issued_token_type: string;
   token_type: string;
+}
+
+export interface TokenResponse {
+  attachmentToken: string;
+  expiresAt: Date | string;
+  token: string;
 }
 
 export interface WipeInventoryOptions {
