@@ -272,6 +272,28 @@ func (ctrl *V1Controller) HandleEntityGet() errchain.HandlerFunc {
 	return adapters.CommandID("id", fn, http.StatusOK)
 }
 
+// HandleEntityLookup godoc
+//
+//	@Summary	Find Entities by External Code
+//	@Tags		Entities
+//	@Produce	json
+//	@Param		code	query	string	true	"External code"
+//	@Success	200		{array}	repo.EntitySummary
+//	@Router		/v1/entities/lookup [GET]
+//	@Security	Bearer
+func (ctrl *V1Controller) HandleEntityLookup() errchain.HandlerFunc {
+	type query struct {
+		Code string `schema:"code" validate:"required"`
+	}
+
+	fn := func(r *http.Request, q query) ([]repo.EntitySummary, error) {
+		auth := services.NewContext(r.Context())
+		return ctrl.repo.Entities.QueryByExternalCode(auth, auth.GID, q.Code)
+	}
+
+	return adapters.Query(fn, http.StatusOK)
+}
+
 // HandleEntityDelete godoc
 //
 //	@Summary	Delete Entity

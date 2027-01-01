@@ -36,6 +36,9 @@ func NewGroupRepository(db *ent.Client, attachments *AttachmentRepo) *GroupRepos
 			CreatedAt: g.CreatedAt,
 			UpdatedAt: g.UpdatedAt,
 			Currency:  strings.ToUpper(g.Currency),
+
+			ExternalCodesEnabled:       g.ExternalCodesEnabled,
+			ExternalCodesUniqueDefault: g.ExternalCodesUniqueDefault,
 		}
 	}
 
@@ -63,11 +66,17 @@ type (
 		CreatedAt time.Time `json:"createdAt,omitempty"`
 		UpdatedAt time.Time `json:"updatedAt,omitempty"`
 		Currency  string    `json:"currency,omitempty"`
+
+		ExternalCodesEnabled       bool `json:"externalCodesEnabled"`
+		ExternalCodesUniqueDefault bool `json:"externalCodesUniqueDefault"`
 	}
 
 	GroupUpdate struct {
 		Name     string `json:"name"`
 		Currency string `json:"currency"`
+
+		ExternalCodesEnabled       *bool `json:"externalCodesEnabled,omitempty"       extensions:"x-nullable,x-omitempty"`
+		ExternalCodesUniqueDefault *bool `json:"externalCodesUniqueDefault,omitempty" extensions:"x-nullable,x-omitempty"`
 	}
 
 	GroupInvitationCreate struct {
@@ -316,6 +325,8 @@ func (r *GroupRepository) GroupUpdate(ctx context.Context, id uuid.UUID, data Gr
 	entity, err := r.db.Group.UpdateOneID(id).
 		SetName(data.Name).
 		SetCurrency(strings.ToLower(data.Currency)).
+		SetNillableExternalCodesEnabled(data.ExternalCodesEnabled).
+		SetNillableExternalCodesUniqueDefault(data.ExternalCodesUniqueDefault).
 		Save(ctx)
 
 	return r.groupMapper.MapErr(entity, err)

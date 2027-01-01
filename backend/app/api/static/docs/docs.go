@@ -482,6 +482,42 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/entities/lookup": {
+            "get": {
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Entities"
+                ],
+                "summary": "Find Entities by External Code",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "External code",
+                        "name": "code",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/repo.EntitySummary"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/entities/tree": {
             "get": {
                 "security": [
@@ -4285,6 +4321,14 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "external_code": {
+                    "description": "ExternalCode holds the value of the \"external_code\" field.",
+                    "type": "string"
+                },
+                "external_code_unique": {
+                    "description": "ExternalCodeUnique holds the value of the \"external_code_unique\" field.",
+                    "type": "boolean"
+                },
                 "id": {
                     "description": "ID of the ent.",
                     "type": "string"
@@ -4927,6 +4971,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/ent.GroupEdges"
                         }
                     ]
+                },
+                "external_codes_enabled": {
+                    "description": "ExternalCodesEnabled holds the value of the \"external_codes_enabled\" field.",
+                    "type": "boolean"
+                },
+                "external_codes_unique_default": {
+                    "description": "ExternalCodesUniqueDefault holds the value of the \"external_codes_unique_default\" field.",
+                    "type": "boolean"
                 },
                 "id": {
                     "description": "ID of the ent.",
@@ -6024,6 +6076,16 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
+                "externalCode": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -6159,6 +6221,12 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
+                "externalCode": {
+                    "type": "string"
+                },
+                "externalCodeUnique": {
+                    "type": "boolean"
+                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -6290,6 +6358,16 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
+                "externalCode": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "id": {
                     "type": "string"
                 },
@@ -6367,6 +6445,12 @@ const docTemplate = `{
                     ],
                     "x-nullable": true,
                     "x-omitempty": true
+                },
+                "externalCode": {
+                    "type": "string"
+                },
+                "externalCodeUnique": {
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "string"
@@ -6817,6 +6901,16 @@ const docTemplate = `{
                     "x-nullable": true,
                     "x-omitempty": true
                 },
+                "externalCode": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
                 "fields": {
                     "type": "array",
                     "items": {
@@ -7035,6 +7129,12 @@ const docTemplate = `{
                 "currency": {
                     "type": "string"
                 },
+                "externalCodesEnabled": {
+                    "type": "boolean"
+                },
+                "externalCodesUniqueDefault": {
+                    "type": "boolean"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -7091,6 +7191,16 @@ const docTemplate = `{
             "properties": {
                 "currency": {
                     "type": "string"
+                },
+                "externalCodesEnabled": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodesUniqueDefault": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
                 },
                 "name": {
                     "type": "string"
@@ -8092,6 +8202,16 @@ const docTemplate = `{
                 "entityTypeId": {
                     "description": "EntityTypeID is the entity type selected by the user. When set it takes\nprecedence; when empty the repository falls back to the group's default.",
                     "type": "string"
+                },
+                "externalCode": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": true
+                },
+                "externalCodeUnique": {
+                    "type": "boolean",
+                    "x-nullable": true,
+                    "x-omitempty": true
                 },
                 "fields": {
                     "type": "array",

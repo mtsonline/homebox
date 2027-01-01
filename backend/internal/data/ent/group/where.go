@@ -76,6 +76,16 @@ func Currency(v string) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldCurrency, v))
 }
 
+// ExternalCodesEnabled applies equality check predicate on the "external_codes_enabled" field. It's identical to ExternalCodesEnabledEQ.
+func ExternalCodesEnabled(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldExternalCodesEnabled, v))
+}
+
+// ExternalCodesUniqueDefault applies equality check predicate on the "external_codes_unique_default" field. It's identical to ExternalCodesUniqueDefaultEQ.
+func ExternalCodesUniqueDefault(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldExternalCodesUniqueDefault, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldCreatedAt, v))
@@ -284,6 +294,26 @@ func CurrencyEqualFold(v string) predicate.Group {
 // CurrencyContainsFold applies the ContainsFold predicate on the "currency" field.
 func CurrencyContainsFold(v string) predicate.Group {
 	return predicate.Group(sql.FieldContainsFold(FieldCurrency, v))
+}
+
+// ExternalCodesEnabledEQ applies the EQ predicate on the "external_codes_enabled" field.
+func ExternalCodesEnabledEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldExternalCodesEnabled, v))
+}
+
+// ExternalCodesEnabledNEQ applies the NEQ predicate on the "external_codes_enabled" field.
+func ExternalCodesEnabledNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldExternalCodesEnabled, v))
+}
+
+// ExternalCodesUniqueDefaultEQ applies the EQ predicate on the "external_codes_unique_default" field.
+func ExternalCodesUniqueDefaultEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldExternalCodesUniqueDefault, v))
+}
+
+// ExternalCodesUniqueDefaultNEQ applies the NEQ predicate on the "external_codes_unique_default" field.
+func ExternalCodesUniqueDefaultNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldExternalCodesUniqueDefault, v))
 }
 
 // HasUsers applies the HasEdge predicate on the "users" edge.

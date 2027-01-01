@@ -315,6 +315,29 @@ paths:
       responses:
         "204":
           description: No Content
+  /v1/entities/lookup:
+    get:
+      security:
+        - Bearer: []
+      tags:
+        - Entities
+      summary: Find Entities by External Code
+      parameters:
+        - description: External code
+          name: code
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/repo.EntitySummary"
   /v1/entities/tree:
     get:
       security:
@@ -2797,6 +2820,13 @@ components:
             The values are being populated by the EntityQuery when eager-loading is set.
           allOf:
             - $ref: "#/components/schemas/ent.EntityEdges"
+        external_code:
+          description: ExternalCode holds the value of the "external_code" field.
+          type: string
+        external_code_unique:
+          description: ExternalCodeUnique holds the value of the "external_code_unique"
+            field.
+          type: boolean
         id:
           description: ID of the ent.
           type: string
@@ -3250,6 +3280,14 @@ components:
             The values are being populated by the GroupQuery when eager-loading is set.
           allOf:
             - $ref: "#/components/schemas/ent.GroupEdges"
+        external_codes_enabled:
+          description: ExternalCodesEnabled holds the value of the
+            "external_codes_enabled" field.
+          type: boolean
+        external_codes_unique_default:
+          description: ExternalCodesUniqueDefault holds the value of the
+            "external_codes_unique_default" field.
+          type: boolean
         id:
           description: ID of the ent.
           type: string
@@ -4028,6 +4066,14 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCode:
+          type: string
+          x-omitempty: true
+          nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         fields:
           type: array
           items:
@@ -4126,6 +4172,10 @@ components:
             - $ref: "#/components/schemas/repo.EntityTypeSummary"
           x-omitempty: true
           nullable: true
+        externalCode:
+          type: string
+        externalCodeUnique:
+          type: boolean
         fields:
           type: array
           items:
@@ -4224,6 +4274,14 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCode:
+          type: string
+          x-omitempty: true
+          nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         id:
           type: string
         locationId:
@@ -4278,6 +4336,10 @@ components:
             - $ref: "#/components/schemas/repo.EntityTypeSummary"
           x-omitempty: true
           nullable: true
+        externalCode:
+          type: string
+        externalCodeUnique:
+          type: boolean
         id:
           type: string
         imageId:
@@ -4600,6 +4662,14 @@ components:
           type: string
           x-omitempty: true
           nullable: true
+        externalCode:
+          type: string
+          x-omitempty: true
+          nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         fields:
           type: array
           items:
@@ -4765,6 +4835,10 @@ components:
           type: string
         currency:
           type: string
+        externalCodesEnabled:
+          type: boolean
+        externalCodesUniqueDefault:
+          type: boolean
         id:
           type: string
         name:
@@ -4802,6 +4876,14 @@ components:
       properties:
         currency:
           type: string
+        externalCodesEnabled:
+          type: boolean
+          x-omitempty: true
+          nullable: true
+        externalCodesUniqueDefault:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         name:
           type: string
     repo.ItemAttachment:
@@ -5486,6 +5568,14 @@ components:
 
             precedence; when empty the repository falls back to the group's default.
           type: string
+        externalCode:
+          type: string
+          x-omitempty: true
+          nullable: true
+        externalCodeUnique:
+          type: boolean
+          x-omitempty: true
+          nullable: true
         fields:
           type: array
           items:

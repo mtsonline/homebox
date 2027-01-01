@@ -23,6 +23,10 @@ const (
 	FieldName = "name"
 	// FieldCurrency holds the string denoting the currency field in the database.
 	FieldCurrency = "currency"
+	// FieldExternalCodesEnabled holds the string denoting the external_codes_enabled field in the database.
+	FieldExternalCodesEnabled = "external_codes_enabled"
+	// FieldExternalCodesUniqueDefault holds the string denoting the external_codes_unique_default field in the database.
+	FieldExternalCodesUniqueDefault = "external_codes_unique_default"
 	// EdgeUsers holds the string denoting the users edge name in mutations.
 	EdgeUsers = "users"
 	// EdgeEntityTypes holds the string denoting the entity_types edge name in mutations.
@@ -122,6 +126,8 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldName,
 	FieldCurrency,
+	FieldExternalCodesEnabled,
+	FieldExternalCodesUniqueDefault,
 }
 
 var (
@@ -151,6 +157,10 @@ var (
 	NameValidator func(string) error
 	// DefaultCurrency holds the default value on creation for the "currency" field.
 	DefaultCurrency string
+	// DefaultExternalCodesEnabled holds the default value on creation for the "external_codes_enabled" field.
+	DefaultExternalCodesEnabled bool
+	// DefaultExternalCodesUniqueDefault holds the default value on creation for the "external_codes_unique_default" field.
+	DefaultExternalCodesUniqueDefault bool
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -181,6 +191,16 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByCurrency orders the results by the currency field.
 func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCurrency, opts...).ToFunc()
+}
+
+// ByExternalCodesEnabled orders the results by the external_codes_enabled field.
+func ByExternalCodesEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExternalCodesEnabled, opts...).ToFunc()
+}
+
+// ByExternalCodesUniqueDefault orders the results by the external_codes_unique_default field.
+func ByExternalCodesUniqueDefault(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExternalCodesUniqueDefault, opts...).ToFunc()
 }
 
 // ByUsersCount orders the results by users count.

@@ -1,0 +1,50 @@
+---
+title: External Codes
+description: Use the QR codes, barcodes and asset tags that are already on your things.
+---
+
+An asset tag from work, a QR sticker from another inventory system or a barcode on a box can be attached to an item or a
+location, so scanning it in Homebox takes you there without printing a Homebox label.
+
+External codes are off by default. The collection owner turns them on under **Collection → Settings**.
+
+## Assigning a code
+
+- Fill in the **External code** field when creating or editing an item or location. Both forms can also scan it.
+- Scan a code Homebox doesn't know yet, then create an item or location with it or assign it to an existing one. If
+  that one already has a code, Homebox asks before replacing it.
+
+The same code can be on more than one item or location, for example the barcode of a product you keep in two places.
+Links to Homebox pages can't be external codes, because scanning them always opens the page.
+
+## Unique codes
+
+Tick **Unique code** for a code that identifies one thing only, such as an asset tag, an NFC tag or a serial-number
+label. Homebox then refuses that code on any other item or location, and a code that others already share can't become
+unique. Scanning a unique code always opens its item or location directly.
+
+Under **Collection → Settings**, **New external codes are unique** ticks it for every new code: in the forms, when a
+scan assigns a code and in a CSV import. You can still untick it for a single code. A code filled in from a product
+barcode lookup starts as shared, because every copy of the product has the same barcode. Changing the setting doesn't
+change existing codes.
+
+## Scanning
+
+With external codes on, the scanner opens the item or location that has the code, or lists all of them when there are
+several. Homebox labels keep opening their page, and an unknown EAN/UPC barcode still offers the product lookup. Handheld
+scanners can type into the **External code** field of the scanner.
+
+The search finds codes too, and shows an exact match first. With external codes turned off, the search doesn't look at
+them, so it behaves as before.
+
+Codes are matched exactly, including upper and lower case. Spaces and line breaks around them are removed.
+
+## API
+
+- `GET /api/v1/entities/lookup?code=…` returns a list with every item and location that has the code.
+- `externalCode` is part of the entity create, update and patch payloads. On update and patch, leaving it out keeps the
+  current code and an empty string removes it.
+- `externalCodeUnique` sets whether the code is unique. Left out, a new code follows the collection's setting and an
+  unchanged code keeps its own.
+- With external codes turned off, the lookup returns no entities and the search doesn't match codes. Stored codes are
+  kept.

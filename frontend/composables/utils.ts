@@ -233,3 +233,8 @@ export function maybeUrl(str: string): MaybeUrlResult {
 
   return result;
 }
+
+/** The page of an item or location. */
+export function entityPath(entity: { id: string; entityType?: { isLocation?: boolean } | null }): string {
+  return `/${entity.entityType?.isLocation ? "location" : "item"}/${entity.id}`;
+}

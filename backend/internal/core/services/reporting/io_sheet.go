@@ -219,6 +219,11 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 
 	for i := range entities {
 		item := entities[i]
+		// A location row is imported as an item, so its code stays out.
+		externalCode := item.ExternalCode
+		if item.EntityType != nil && item.EntityType.IsLocation {
+			externalCode = ""
+		}
 
 		var locString LocationString
 		var parentImportRef string
@@ -282,6 +287,7 @@ func (s *IOSheet) ReadItems(ctx context.Context, entities []repo.EntityOut, gid 
 			Manufacturer: item.Manufacturer,
 			ModelNumber:  item.ModelNumber,
 			SerialNumber: item.SerialNumber,
+			ExternalCode: externalCode,
 
 			LifetimeWarranty: item.LifetimeWarranty,
 			WarrantyExpires:  item.WarrantyExpires,

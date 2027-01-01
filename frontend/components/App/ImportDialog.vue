@@ -26,10 +26,11 @@
       </div>
 
       <form class="flex flex-col gap-4" @submit.prevent="submitCsvFile">
+        <p v-if="importError" class="break-words text-sm text-destructive" role="alert">{{ importError }}</p>
         <Input ref="importRef" type="file" accept=".csv,.tsv" @change="setFile" />
 
         <DialogFooter>
-          <Button type="submit" :disabled="!importCsv"> {{ $t("global.submit") }} </Button>
+          <Button type="submit" :disabled="!importCsv || importLoading"> {{ $t("global.submit") }} </Button>
         </DialogFooter>
       </form>
     </DialogContent>
@@ -38,6 +39,7 @@
 
 <script setup lang="ts">
   import { useI18n } from "vue-i18n";
+  import { useDialog } from "@/components/ui/dialog-provider";
   import { DialogID } from "@/components/ui/dialog-provider/utils";
   import { toast } from "@/components/ui/sonner";
   import {
@@ -50,31 +52,21 @@
   } from "@/components/ui/dialog";
   import { Button } from "@/components/ui/button";
   import { Input } from "@/components/ui/input";
-  type Props = {
-    modelValue?: boolean;
-  };
 
   const { t } = useI18n();
-
-  const props = withDefaults(defineProps<Props>(), {
-    modelValue: false,
-  });
-
-  const emit = defineEmits(["update:modelValue"]);
-
-  const dialog = useVModel(props, "modelValue", emit);
 
   const api = useUserApi();
 
   const importCsv = ref<File | undefined>(undefined);
   const importLoading = ref(false);
+  const importError = ref("");
+  const { closeDialog, registerOpenDialogCallback } = useDialog();
   const importRef = ref<HTMLInputElement>();
-  whenever(
-    () => !dialog.value,
-    () => {
-      importCsv.value = undefined;
-    }
-  );
+  const unregister = registerOpenDialogCallback(DialogID.Import, () => {
+    importCsv.value = undefined;
+    importError.value = "";
+  });
+  onUnmounted(unregister);
 
   function setFile(e: Event) {
     const result = e.target as HTMLInputElement;
@@ -92,16 +84,21 @@
     }
 
     importLoading.value = true;
+    importError.value = "";
 
-    const { error } = await api.items.import(importCsv.value);
+    const { error, data } = await api.items
+      .import(importCsv.value)
+      .catch(error => ({ error, data: { error: String(error) } }));
+    importLoading.value = false;
 
     if (error) {
       toast.error(t("components.app.import_dialog.toast.import_failed"));
+      importError.value = (data as { error?: string })?.error ?? "";
+      return;
     }
 
     // Reset
-    dialog.value = false;
-    importLoading.value = false;
+    closeDialog(DialogID.Import);
     importCsv.value = undefined;
 
     if (importRef.value) {

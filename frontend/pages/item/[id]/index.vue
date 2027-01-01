@@ -63,6 +63,7 @@
 
   const itemId = computed<string>(() => route.params.id as string);
   const preferences = useViewPreferences();
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const temporaryDuplicateSettings = ref<DuplicateSettings>({
     copyMaintenance: preferences.value.duplicateSettings.copyMaintenance,
@@ -254,6 +255,9 @@
         text: item.value?.manufacturer,
         copyable: true,
       },
+      ...(externalCodesEnabled.value
+        ? [{ name: "items.external_code", text: item.value?.externalCode, copyable: true }]
+        : []),
       {
         name: "items.insured",
         text: item.value?.insured ? t("global.yes") : t("global.no"),

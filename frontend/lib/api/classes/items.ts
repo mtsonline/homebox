@@ -138,6 +138,10 @@ export class ItemsApi extends BaseAPI {
     return this.http.get<EntityOut>({ url: route(`/entities/${id}`) });
   }
 
+  getByExternalCode(code: string) {
+    return this.http.get<EntitySummary[]>({ url: route("/entities/lookup", { code }) });
+  }
+
   delete(id: string) {
     return this.http.delete<void>({ url: route(`/entities/${id}`) });
   }

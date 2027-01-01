@@ -195,6 +195,12 @@
         "
         :max-length="1000"
       />
+      <ExternalCodeField
+        v-if="externalCodesEnabled"
+        v-model="form.externalCode"
+        v-model:unique="form.externalCodeUnique"
+        :return-to="DialogID.CreateEntity"
+      />
       <TagSelector v-model="form.tags" :tags="tags ?? []" />
       <PhotoUploader
         :label="
@@ -267,6 +273,7 @@
   import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip";
   import LocationSelector from "~/components/Location/Selector.vue";
   import FormTextField from "~/components/Form/TextField.vue";
+  import ExternalCodeField from "~/components/ExternalCode/Field.vue";
   import FormTextArea from "~/components/Form/TextArea.vue";
   import PhotoUploader from "~/components/Form/PhotoUploader.vue";
   import PhotoUploaderPreview from "~/components/Form/PhotoUploaderPreview.vue";
@@ -293,6 +300,8 @@
   const entityTypeStore = useEntityTypeStore();
 
   const api = useUserApi();
+  const externalCodesEnabled = useExternalCodesEnabled();
+  const externalCodesUniqueDefault = useExternalCodesUniqueDefault();
 
   const locationsStore = useLocationStore();
   const locations = computed(() => locationsStore.allLocations);
@@ -435,6 +444,8 @@
     manufacturer: "",
     modelNumber: "",
     fields: [] as EntityFieldData[],
+    externalCode: "",
+    externalCodeUnique: false,
     tags: [] as string[],
     photos: [] as CreatePhoto[],
   });
@@ -635,6 +646,10 @@
 
   onMounted(() => {
     const cleanup = registerOpenDialogCallback(DialogID.CreateEntity, async params => {
+      if ("resume" in params) {
+        form.externalCode = params.externalCode ?? form.externalCode;
+        return;
+      }
       const dialog = ++dialogGeneration;
       resetTemplateSelection();
       const openingTemplateRequest = templateRequestGeneration;
@@ -649,6 +664,14 @@
       form.fields = [];
       form.manufacturer = "";
       form.modelNumber = "";
+      form.externalCode = "";
+      form.externalCodeUnique = externalCodesUniqueDefault.value;
+      if (externalCodesEnabled.value) {
+        const barcode = params.baseType === "item" ? params.product?.barcode : undefined;
+        form.externalCode = params.externalCode ?? barcode ?? "";
+        // A product barcode is on every copy of the product.
+        if (!params.externalCode && barcode) form.externalCodeUnique = false;
+      }
       if (importedProduct) {
         form.name = "";
         form.description = "";
@@ -792,6 +815,8 @@
         entityTypeId: selectedEntityType.value?.id || "",
         quantity: 1,
         tagIds: form.tags,
+        externalCode: form.externalCode,
+        externalCodeUnique: form.externalCodeUnique,
       });
       error = result.error;
       data = result.data;
@@ -806,6 +831,8 @@
         parentId: parentId as string,
         locationId: locationOverride,
         tagIds: form.tags,
+        externalCode: form.externalCode,
+        externalCodeUnique: form.externalCodeUnique,
         quantity: form.quantity,
         entityTypeId: selectedEntityType.value?.id || "",
       };
@@ -824,6 +851,8 @@
         modelNumber: form.modelNumber,
         fields: form.fields,
         tagIds: form.tags,
+        externalCode: form.externalCode,
+        externalCodeUnique: form.externalCodeUnique,
         entityTypeId: selectedEntityType.value?.id || "",
       };
 
@@ -835,9 +864,12 @@
     if (error) {
       loading.value = false;
       toast.error(
-        t("components.entity.create_modal.toast.create_failed", {
-          type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
-        })
+        withExternalCodeReason(
+          t("components.entity.create_modal.toast.create_failed", {
+            type: t(selectedEntityType.value ? selectedEntityType.value.name : "global.entity"),
+          }),
+          data
+        )
       );
       return;
     }
@@ -883,6 +915,8 @@
     form.manufacturer = "";
     form.modelNumber = "";
     form.fields = [];
+    form.externalCode = "";
+    form.externalCodeUnique = externalCodesUniqueDefault.value;
     form.photos = [];
     form.tags = [];
     resetTemplateSelection();

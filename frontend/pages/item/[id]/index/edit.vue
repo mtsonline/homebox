@@ -21,6 +21,7 @@
   import { Label } from "@/components/ui/label";
   import { DialogID } from "~/components/ui/dialog-provider/utils";
   import FormTextField from "~/components/Form/TextField.vue";
+  import ExternalCodeField from "~/components/ExternalCode/Field.vue";
   import FormTextArea from "~/components/Form/TextArea.vue";
   import MarkdownEditor from "~/components/Form/MarkdownEditor.vue";
   import FormDatePicker from "~/components/Form/DatePicker.vue";
@@ -46,6 +47,7 @@
   const route = useRoute();
   const api = useUserApi();
   const preferences = useViewPreferences();
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const entityTypeStore = useEntityTypeStore();
 
@@ -146,12 +148,12 @@
       entityTypeId: item.value.entityType!.id,
     };
 
-    const { error } = await api.items.update(itemId.value, payload);
+    const { error, data } = await api.items.update(itemId.value, payload);
 
     saving.value = false;
 
     if (error) {
-      toast.error(t("items.toast.failed_save"));
+      toast.error(withExternalCodeReason(t("items.toast.failed_save"), data));
       return;
     }
 
@@ -823,6 +825,9 @@
                   inline
                 />
               </div>
+            </div>
+            <div v-if="externalCodesEnabled" class="border-b px-4 pb-4 pt-2 sm:px-6">
+              <ExternalCodeField v-model="item.externalCode" v-model:unique="item.externalCodeUnique" />
             </div>
           </div>
         </BaseCard>

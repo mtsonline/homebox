@@ -48,6 +48,7 @@
   const route = useRoute();
   const api = useUserApi();
   const preferences = useViewPreferences();
+  const externalCodesEnabled = useExternalCodesEnabled();
 
   const locationId = computed<string>(() => route.params.id as string);
 
@@ -180,6 +181,9 @@
         type: "markdown",
         text: location.value.notes,
       },
+      ...(externalCodesEnabled.value
+        ? [{ name: "items.external_code", text: location.value.externalCode, copyable: true }]
+        : []),
       ...(location.value.fields || []).map(field => {
         return {
           name: field.name,

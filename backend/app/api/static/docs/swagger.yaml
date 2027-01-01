@@ -205,6 +205,13 @@ definitions:
         description: |-
           Edges holds the relations/edges for other nodes in the graph.
           The values are being populated by the EntityQuery when eager-loading is set.
+      external_code:
+        description: ExternalCode holds the value of the "external_code" field.
+        type: string
+      external_code_unique:
+        description: ExternalCodeUnique holds the value of the "external_code_unique"
+          field.
+        type: boolean
       id:
         description: ID of the ent.
         type: string
@@ -652,6 +659,14 @@ definitions:
         description: |-
           Edges holds the relations/edges for other nodes in the graph.
           The values are being populated by the GroupQuery when eager-loading is set.
+      external_codes_enabled:
+        description: ExternalCodesEnabled holds the value of the "external_codes_enabled"
+          field.
+        type: boolean
+      external_codes_unique_default:
+        description: ExternalCodesUniqueDefault holds the value of the "external_codes_unique_default"
+          field.
+        type: boolean
       id:
         description: ID of the ent.
         type: string
@@ -1419,6 +1434,14 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      externalCode:
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -1519,6 +1542,10 @@ definitions:
         - $ref: '#/definitions/repo.EntityTypeSummary'
         x-nullable: true
         x-omitempty: true
+      externalCode:
+        type: string
+      externalCodeUnique:
+        type: boolean
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -1614,6 +1641,14 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      externalCode:
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       id:
         type: string
       locationId:
@@ -1668,6 +1703,10 @@ definitions:
         - $ref: '#/definitions/repo.EntityTypeSummary'
         x-nullable: true
         x-omitempty: true
+      externalCode:
+        type: string
+      externalCodeUnique:
+        type: boolean
       id:
         type: string
       imageId:
@@ -1985,6 +2024,14 @@ definitions:
         type: string
         x-nullable: true
         x-omitempty: true
+      externalCode:
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -2149,6 +2196,10 @@ definitions:
         type: string
       currency:
         type: string
+      externalCodesEnabled:
+        type: boolean
+      externalCodesUniqueDefault:
+        type: boolean
       id:
         type: string
       name:
@@ -2186,6 +2237,14 @@ definitions:
     properties:
       currency:
         type: string
+      externalCodesEnabled:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
+      externalCodesUniqueDefault:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       name:
         type: string
     type: object
@@ -2866,6 +2925,14 @@ definitions:
           EntityTypeID is the entity type selected by the user. When set it takes
           precedence; when empty the repository falls back to the group's default.
         type: string
+      externalCode:
+        type: string
+        x-nullable: true
+        x-omitempty: true
+      externalCodeUnique:
+        type: boolean
+        x-nullable: true
+        x-omitempty: true
       fields:
         items:
           $ref: '#/definitions/repo.EntityFieldData'
@@ -3828,6 +3895,28 @@ paths:
       security:
       - Bearer: []
       summary: Import Entities
+      tags:
+      - Entities
+  /v1/entities/lookup:
+    get:
+      parameters:
+      - description: External code
+        in: query
+        name: code
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/repo.EntitySummary'
+            type: array
+      security:
+      - Bearer: []
+      summary: Find Entities by External Code
       tags:
       - Entities
   /v1/entities/tree:

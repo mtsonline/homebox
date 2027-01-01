@@ -29,6 +29,11 @@ func (Group) Fields() []ent.Field {
 			NotEmpty(),
 		field.String("currency").
 			Default("usd"),
+		field.Bool("external_codes_enabled").
+			Default(false),
+		// New external codes are unique unless the person unticks it.
+		field.Bool("external_codes_unique_default").
+			Default(false),
 	}
 }
 

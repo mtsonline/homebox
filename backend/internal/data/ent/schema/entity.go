@@ -1,13 +1,81 @@
 package schema
 
 import (
+	"net/url"
+	"regexp"
+	"strings"
+
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/sysadminsmedia/homebox/backend/internal/data/ent/schema/mixins"
+	"github.com/sysadminsmedia/homebox/backend/internal/sys/validate"
 )
+
+// homeboxPath matches the path of a Homebox page the scanner opens: an item,
+// location, tag or template page, or an asset ID link.
+var explicitScheme = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
+
+var homeboxPath = regexp.MustCompile(`/((item|location|tag|label|template)/[0-9a-fA-F-]{36}|(a|assets)/[\d-]+)(/[a-z-]+)?/?$`)
+
+// IsHomeboxLink reports whether the scanner would open code as a Homebox page
+// (see parseScanResult in the frontend): an http(s) URL, or host/path without
+// a scheme, whose path is a Homebox page. Such a code can't be found by
+// scanning, so it can't be an external code.
+func IsHomeboxLink(code string) bool {
+	code = strings.TrimSpace(code)
+	if !explicitScheme.MatchString(code) {
+		if strings.HasPrefix(code, "/") || !strings.Contains(code, "/") {
+			return false
+		}
+		code = "https://" + code
+	}
+	// Browsers read a backslash as a slash in http(s) URLs.
+	if end := strings.IndexAny(code, "?#"); end >= 0 {
+		code = strings.ReplaceAll(code[:end], `\`, "/") + code[end:]
+	} else {
+		code = strings.ReplaceAll(code, `\`, "/")
+	}
+	u, err := url.Parse(code)
+	if err != nil || u.Host == "" || (!strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {
+		return false
+	}
+	return homeboxPath.MatchString(browserPath(u.EscapedPath()))
+}
+
+// browserPath resolves "." and ".." segments (also as %2e) the way a
+// browser does.
+func browserPath(p string) string {
+	var out []string
+	segs := strings.Split(p, "/")
+	for i, seg := range segs {
+		last := i == len(segs)-1
+		switch strings.ToLower(seg) {
+		case ".", "%2e":
+		case "..", ".%2e", "%2e.", "%2e%2e":
+			if len(out) > 1 {
+				out = out[:len(out)-1]
+			}
+		default:
+			out = append(out, seg)
+			continue
+		}
+		if last {
+			out = append(out, "")
+		}
+	}
+	return strings.Join(out, "/")
+}
+
+func rejectHomeboxLink(code string) error {
+	if IsHomeboxLink(code) {
+		return validate.NewFieldErrors(validate.NewFieldError("externalCode", "Homebox links cannot be used as external codes"))
+	}
+	return nil
+}
 
 // Entity holds the schema definition for the Entity entity.
 type Entity struct {
@@ -30,6 +98,9 @@ func (Entity) Indexes() []ent.Index {
 		index.Fields("serial_number"),
 		index.Fields("archived"),
 		index.Fields("asset_id"),
+		// === WHY: Postgres btree rows cap at ~2.7KB and a QR code can hold more, a hash index has no cap
+		index.Fields("external_code").
+			Annotations(entsql.IndexTypes(map[string]string{dialect.Postgres: "HASH"})),
 	}
 }
 
@@ -64,6 +135,12 @@ func (Entity) Fields() []ent.Field {
 		field.String("manufacturer").
 			MaxLen(255).
 			Optional(),
+		field.String("external_code").
+			Optional().
+			Validate(rejectHomeboxLink),
+		// A unique code belongs to this entity only; other codes can be shared.
+		field.Bool("external_code_unique").
+			Default(false),
 
 		// ------------------------------------
 		// Item Warranty
