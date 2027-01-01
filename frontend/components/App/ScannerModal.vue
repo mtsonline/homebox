@@ -182,8 +182,6 @@
   };
   watch(externalCodesEnabled, focusCodeInput, { flush: "post" });
 
-  const entityPath = (entity: EntitySummary) => `/${entity.entityType?.isLocation ? "location" : "item"}/${entity.id}`;
-
   const openEntity = (entity: EntitySummary) => {
     closeDialog(DialogID.Scanner);
     navigateTo(entityPath(entity));
