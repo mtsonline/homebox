@@ -3,6 +3,7 @@
     <div class="relative">
       <FormTextField v-model="code" :label="$t('items.external_code')" :inline="!returnTo" />
       <Button
+        type="button"
         class="absolute bottom-0.5 right-0.5"
         size="icon"
         variant="ghost"
@@ -36,6 +37,18 @@
   const code = defineModel<string>();
   const unique = defineModel<boolean>("unique", { default: false });
   const uniqueId = useId();
+  const uniqueDefault = useExternalCodesUniqueDefault();
+
+  // A new code (typed into an empty field, or scanned) starts with the
+  // collection's default. Sync, so a form can still set it right after.
+  // The first value (the loaded entity) is not a new entry.
+  watch(
+    code,
+    (now, before) => {
+      if (before !== undefined && !before.trim() && now?.trim()) unique.value = uniqueDefault.value;
+    },
+    { flush: "sync" }
+  );
   const { openDialog } = useDialog();
 
   const scan = () =>
