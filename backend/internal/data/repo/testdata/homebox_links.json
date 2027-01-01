@@ -7,7 +7,12 @@
     "homebox.local:3100/a/000-001",
     "HTTPS://HOMEBOX.LOCAL/a/000-001",
     "https://homebox.local/tag/0B7F4B0E-6A39-4D39-9C1F-3D8D2B6F7A11/",
-    "ASSET-0001/a/12"
+    "ASSET-0001/a/12",
+    "https://homebox.local/a/1/.",
+    "https://homebox.local/x/../a/000-001",
+    "https://homebox.local/x/%2E%2E/a/000-001",
+    "https://homebox.local\\a\\000-001",
+    "homebox.local/a/1?next=https://shop.example"
   ],
   "notLinks": [
     "https://shop.example/item/12345",
@@ -17,6 +22,8 @@
     "/item/0b7f4b0e-6a39-4d39-9c1f-3d8d2b6f7a11",
     "ftp://homebox.local/item/0b7f4b0e-6a39-4d39-9c1f-3d8d2b6f7a11",
     "4006381333931",
-    "aruco:5x5_1000:17"
+    "aruco:5x5_1000:17",
+    "https://homebox.local/a/000-001/../..",
+    "https://shop.example/?back=\\a\\1"
   ]
 }
