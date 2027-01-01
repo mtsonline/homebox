@@ -179,7 +179,7 @@ func nameFailedLine(line *int, err *error) {
 		*err = errors.New(fields[0].Error)
 	}
 	if *err != nil && *line > 0 {
-		*err = fmt.Errorf("stopped at line %d (lines before it may already be imported, without their parent links): %w", *line, *err)
+		*err = fmt.Errorf("stopped at data row %d (rows before it may already be imported, without their parent links): %w", *line, *err)
 	}
 }
 
@@ -292,7 +292,7 @@ func (svc *EntityService) CsvImport(ctx context.Context, gid uuid.UUID, data io.
 	finished := 0
 
 	for i := range sheet.Rows {
-		line = i + 2
+		line = i + 1 // the n-th data row, whatever line of the file it starts on
 		row := sheet.Rows[i]
 
 		rowCtx, rowSpan := entityServiceTracer().Start(importCtx, "service.EntityService.CsvImport.row",
