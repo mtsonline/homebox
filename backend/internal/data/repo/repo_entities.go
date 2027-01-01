@@ -1233,6 +1233,7 @@ func (r *EntityRepository) QueryByExternalCode(ctx context.Context, gid uuid.UUI
 			).
 			Order(ent.Asc(entity.FieldName)).
 			WithEntityType().
+			WithParent().
 			All(ctx),
 	)
 	recordSpanError(span, err)

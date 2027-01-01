@@ -44,7 +44,7 @@
               class="underline"
               @click.prevent="openEntity(match)"
             >
-              {{ match.name }}
+              {{ match.name }}<template v-if="match.parent"> ({{ match.parent.name }})</template>
             </a>
           </template>
           <template v-else>

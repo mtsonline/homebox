@@ -231,3 +231,19 @@ func TestExternalCode_IgnoredWhileTurnedOff(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, res.Total)
 }
+
+func TestExternalCode_LookupNamesWhereEachOneIs(t *testing.T) {
+	ctx := context.Background()
+	gid := codesGroup(t, false)
+	shelf, err := createWithCode(t, gid, "Shelf", "", true)
+	require.NoError(t, err)
+	et, err := tRepos.EntityTypes.GetDefault(ctx, gid, false)
+	require.NoError(t, err)
+	_, err = tRepos.Entities.Create(ctx, gid, EntityCreate{Name: "Peas", EntityTypeID: et.ID, ParentID: shelf.ID, ExternalCode: "4006381333931"})
+	require.NoError(t, err)
+	found, err := tRepos.Entities.QueryByExternalCode(ctx, gid, "4006381333931")
+	require.NoError(t, err)
+	require.Len(t, found, 1)
+	require.NotNil(t, found[0].Parent)
+	assert.Equal(t, "Shelf", found[0].Parent.Name)
+}
